@@ -1,0 +1,59 @@
+# Tests written in goscript
+
+Design of the tests of a script game: package [`scripttest`](../../game/scriptgame/scripttest/runner.go), and what the language and the script runtime do for it.
+
+A test is a function `TestXxx(t)` in a file `*_test.gs`.
+In the folder of a script library it belongs to the library and sees its private names.
+The files directly in `tests/`, a top folder of the assets, are one package, `package tests`, for tests of the whole game.
+
+## Decisions
+
+- **One kind of test.**
+  A test of a function and a test that plays the game differ only in whether they call `t.Start`.
+  Both have the engine, because nearly every library function reads components.
+- **Tests of the game are assets.**
+  Their worlds and prefabs are normal files in `tests/`, so the editor opens and edits them like the game's.
+- **Players never get tests.**
+  The asset library leaves out `tests/` and `*_test.gs` as if an `.assetignore` named them, before it reads one, so packs, exports, catalogs and web builds need no rule of their own.
+  `library.WithTests` keeps them, for editors, for the runner, and for a direct run of a world in `tests/`.
+  A game file that refers to one is reported like any reference to an ignored file.
+- **Test files compile with the library they test, in the runs that test it only.**
+  `script.Config.Tests` names the one package under test, as `go test` compiles one package with its tests.
+  Tests of other packages are left out, so a broken test does not stop another package's.
+- **A test file declares no components or resources.**
+  They would be in the GOD files and in the editor's menus.
+  A helper library in `tests/lib/` can declare them.
+- **Every test gets a new game.**
+  Resources, library variables, rooms and the random seed start fresh, so the order of tests does not matter.
+  Component types stay registered for the process, as when a game restarts in the editor.
+  `script.Runtime.Close` and `goscript.Type.Release` give back the host types of each game, which are in a table of the process with a limited size.
+- **Time is ticks.**
+  The game runs headless with the configuration of `gametest`: no sound, assets finish inside the update that starts them, a fixed seed, no wall clock.
+  A game without a tick rate gets 60, because the rate that another game in the process chose would stay.
+- **An error of the game fails the test.**
+  Errors of scripts, assets, bindings, rooms and speech all reach the running test, and end it in the tick they came from.
+  Several of them only went to the log before, where a test run would have passed.
+  `t.ExpectError` allows an error, and fails when it does not come.
+- **A failed check ends the test.**
+  A script cannot recover, and going on with `nil` after a failed lookup gives errors that hide the first one.
+  The host method returns an error that unwinds the script call, and the reason is kept in the Go value of the test, because a host error is only text once it went through the VM.
+- **Tests name actions, not keys.**
+  `input.Player.ControlsFor` finds the first binding of an action in the active mappings and returns the controls to move, so a test also covers the bindings file.
+  The controls are resolved once, when the test calls: a menu that opens meanwhile sees the key that is still down, as with a person.
+  Every player has a gamepad connected, for actions that are bound to a stick only.
+- **`t.StartWorld` is a direct run, decided late.**
+  `engine.DirectRun` must be true for it, but `main` ran before the test did.
+  When `main` asked, the runner makes the game again with the room known and runs the test from its beginning; what the first attempt printed is dropped.
+
+## Ticks inside a script call
+
+`t.Step` updates the engine while the test function runs, on the same VM.
+`Runtime.Outside` makes the running call step aside: systems in the ticks are outermost calls with their own context and budget ([`VM.Outside`](../../goscript/vm.go)).
+Afterwards the test goes on with a new context and epoch, so a component reference from before the tick is the same "stale reference" error as one kept over ticks by a system.
+A query loop around a tick would go on with cursors into storage that moved, so its next step is an error that says to collect the entities first.
+Only a call that Go made outside the schedule can step aside; a system that tries gets an error, because a tick inside a tick would run the schedule inside itself.
+
+## The type of `t`
+
+The compiler checks calls on `t` without an annotation: `Env.HookPrefix` declares the parameter of every function named `TestXxx`.
+The types of `t` and `t.Player(i)` are made per runtime, since `t.Object` returns that runtime's `Entity` type.

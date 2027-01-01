@@ -109,8 +109,11 @@ func (l *Library) OnMount(h MountHook) {
 //
 // It returns an error for an invalid catalog or library.json, or a base
 // without a catalog that cannot be listed.
-func Open(base fs.FS) (*Library, error) {
-	pk, eager, err := loadPackages(base)
+//
+// The files of the game's tests ([TestFile]) are left out like ignored ones,
+// unless opts has [WithTests].
+func Open(base fs.FS, opts ...Option) (*Library, error) {
+	pk, eager, err := loadPackages(base, opts)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +134,7 @@ func Open(base fs.FS) (*Library, error) {
 
 // loadPackages reads the catalog of base, or starts listing base lazily
 // when it has none.
-func loadPackages(base fs.FS) (pk *lazyCatalog, eager bool, err error) {
+func loadPackages(base fs.FS, opts []Option) (pk *lazyCatalog, eager bool, err error) {
 	data, err := fs.ReadFile(base, CatalogFile)
 	if err == nil {
 		cat, err := ReadCatalog(data)
@@ -143,7 +146,7 @@ func loadPackages(base fs.FS) (pk *lazyCatalog, eager bool, err error) {
 	if !errors.Is(err, fs.ErrNotExist) {
 		return nil, false, fmt.Errorf("library: %s: %w", CatalogFile, err)
 	}
-	pk, err = newLazyCatalog(base)
+	pk, err = newLazyCatalog(base, newIgnore(opts))
 	return pk, false, err
 }
 

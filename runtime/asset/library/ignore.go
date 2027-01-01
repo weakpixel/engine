@@ -24,6 +24,9 @@ type Ignore struct {
 	// rules by the folder of their file ("" for the root), each in file
 	// order. A folder's rules apply to the paths below it.
 	rules map[string][]ignoreRule
+	// tests is set when the files of the game's tests are ignored too
+	// ([TestFile]), before and whatever the rules say.
+	tests bool
 }
 
 // ignoreRule is one pattern line of an ignore file.
@@ -185,7 +188,13 @@ func (ig *Ignore) add(dir string, rules []ignoreRule) {
 // of the rules that match a path the one in the deepest file, and there
 // the last line, wins.
 func (ig *Ignore) Match(p string, isDir bool) (ignored bool, by string) {
-	if ig == nil || len(ig.rules) == 0 {
+	if ig == nil {
+		return false, ""
+	}
+	if ig.tests && TestFile(p) {
+		return true, testsRule
+	}
+	if len(ig.rules) == 0 {
 		return false, ""
 	}
 	// Each parent folder first, top down: an ignored folder ignores all
@@ -228,7 +237,7 @@ func (ig *Ignore) matchOne(p string, isDir bool) (bool, string) {
 	}
 }
 
-// Empty reports whether ig has no rules: nothing is ignored.
+// Empty reports whether ig has no rules: nothing but tests is ignored.
 func (ig *Ignore) Empty() bool { return ig == nil || len(ig.rules) == 0 }
 
 // Files returns the folders that hold an [IgnoreFile] with at least one
@@ -250,8 +259,11 @@ func (ig *Ignore) Files() []string {
 // error per bad line ("forest/.assetignore:3: bad pattern ..."); the
 // returned Ignore holds the valid lines even then. A file system that
 // cannot be listed gives the error of the walk and a nil Ignore.
-func ReadIgnore(fsys fs.FS) (*Ignore, error) {
-	ig, bad, err := walkLibrary(fsys, nil)
+//
+// The files of the game's tests are ignored too, without a rule, unless
+// [WithTests] is given.
+func ReadIgnore(fsys fs.FS, opts ...Option) (*Ignore, error) {
+	ig, bad, err := walkLibrary(fsys, newIgnore(opts), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -278,11 +290,10 @@ func hasIgnoreFile(fsys fs.FS, dir string) bool {
 // before the folder's entries, so the rules apply while walking. It calls
 // file (if not nil) for every regular file that is not ignored, not an
 // ignore file and not in a reserved top folder (packs/, names starting
-// with "." or "_"), in lexical order. Ignored folders are not entered: git
-// cannot re-include below an ignored folder, so pruning is exact. bad
-// holds the errors of bad ignore lines.
-func walkLibrary(fsys fs.FS, file func(p string)) (ig *Ignore, bad []error, err error) {
-	ig = &Ignore{}
+// with "." or "_"), in lexical order. It adds the rules to ig. Ignored folders are
+// not entered: git cannot re-include below an ignored folder, so pruning is
+// exact. bad holds the errors of bad ignore lines.
+func walkLibrary(fsys fs.FS, ig *Ignore, file func(p string)) (_ *Ignore, bad []error, err error) {
 	bad, err = walkFrom(fsys, ".", ig, file)
 	if err != nil {
 		return nil, nil, err

@@ -25,7 +25,7 @@ import (
 // console; their errors reach the host page (host.Build). tune, when not nil, changes the engine config (tests). Native and
 // browser mains share it.
 func hostGame(src scriptgame.Source, assets func() (fs.FS, error), tune func(game.Config) game.Config) (host.Game, error) {
-	src.Direct = true
+	src.Direct, src.Tests = true, true
 	g, err := scriptgame.Load(src)
 	if err != nil {
 		return host.Game{}, err

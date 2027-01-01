@@ -38,7 +38,11 @@ func init() {
 	hitsType.Methods = map[string]func(*goscript.Call) error{
 		"Len": func(c *goscript.Call) error {
 			rt := runtimeOf(c.VM())
-			slot, _ := hitsType.Bits(c.Arg(0))
+			bits, _ := hitsType.Bits(c.Arg(0))
+			slot, err := rt.loopSlot(int64(bits))
+			if err != nil {
+				return err
+			}
 			c.Return(goscript.Int(int64(len(rt.hits[slot]))))
 			return nil
 		},
@@ -54,7 +58,7 @@ func (rt *Runtime) newHits() (*[]hit, goscript.Value) {
 	slot := rt.nhits
 	rt.nhits++
 	rt.hits[slot] = rt.hits[slot][:0]
-	return &rt.hits[slot], hitsType.Make(uint64(slot))
+	return &rt.hits[slot], hitsType.Make(uint64(rt.loopState(slot)))
 }
 
 // hitsNext yields the next result. The state is the index of the next
@@ -62,7 +66,10 @@ func (rt *Runtime) newHits() (*[]hit, goscript.Value) {
 func hitsNext(vm *goscript.VM, v goscript.Value, state *goscript.Value) (goscript.Value, goscript.Value, bool, error) {
 	rt := runtimeOf(vm)
 	bits, _ := hitsType.Bits(v)
-	slot := int(bits)
+	slot, err := rt.loopSlot(int64(bits))
+	if err != nil {
+		return goscript.Value{}, goscript.Value{}, false, err
+	}
 	i, _ := state.AsInt()
 	if slot >= len(rt.hits) || int(i) >= len(rt.hits[slot]) {
 		if slot == rt.nhits-1 {

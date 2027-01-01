@@ -377,8 +377,8 @@ func (s *scanner) checkTexture(f string) {
 // listFiles returns every file of the library in fsys, sorted: the
 // regular files without the reserved top folders (packs/, and names
 // starting with "." or "_"), the ignore files and what they ignore.
-func listFiles(fsys fs.FS) ([]string, error) {
-	files, _, _, err := listLibrary(fsys)
+func listFiles(fsys fs.FS, opts ...Option) ([]string, error) {
+	files, _, _, err := listLibrary(fsys, opts...)
 	return files, err
 }
 
@@ -386,14 +386,15 @@ func listFiles(fsys fs.FS) ([]string, error) {
 // [Scan] lists them: every regular file except the reserved top folders
 // (packs/, names starting with "." or "_"), the [IgnoreFile] files and
 // the files they ignore. It also lists files at the root and files of no
-// known kind. The error is for a file system that cannot be listed; bad
-// ignore lines are skipped (Scan reports them).
-func Files(fsys fs.FS) ([]string, error) { return listFiles(fsys) }
+// known kind. Tests are listed only [WithTests]. The error is for a file
+// system that cannot be listed; bad ignore lines are skipped (Scan reports
+// them).
+func Files(fsys fs.FS, opts ...Option) ([]string, error) { return listFiles(fsys, opts...) }
 
 // listLibrary is listFiles plus the ignore rules and their bad lines.
-func listLibrary(fsys fs.FS) ([]string, *Ignore, []error, error) {
+func listLibrary(fsys fs.FS, opts ...Option) ([]string, *Ignore, []error, error) {
 	var files []string
-	ig, bad, err := walkLibrary(fsys, func(p string) { files = append(files, p) })
+	ig, bad, err := walkLibrary(fsys, newIgnore(opts), func(p string) { files = append(files, p) })
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("library: list files: %w", err)
 	}

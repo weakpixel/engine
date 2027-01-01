@@ -258,7 +258,7 @@ func (t *tools) assetFiles() ([]assetFile, error) {
 	if root == "" {
 		return nil, errNoAssetRoot
 	}
-	ig, _ := library.ReadIgnore(os.DirFS(root)) // bad lines: wpix assets check reports them
+	ig, _ := library.ReadIgnore(os.DirFS(root), library.WithTests()) // bad lines: wpix assets check reports them
 	var files []assetFile
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {

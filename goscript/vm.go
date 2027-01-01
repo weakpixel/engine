@@ -38,7 +38,11 @@ type VM struct {
 	// top is one past the last result of the latest call with resultsVar
 	// (absolute index): the extent of `f(g())` arguments and `return g()`
 	// results.
-	top    int
+	top int
+	// outer is the number of frames below a call that counts as outermost:
+	// 0, or more while [VM.Outside] runs. Such a call gets a budget of its
+	// own.
+	outer  int
 	budget int64 // Options.Budget
 	steps  int64 // what is left of the budget of the running outermost call
 
@@ -56,6 +60,18 @@ func (vm *VM) SetHost(h any) { vm.host = h }
 
 // Host returns what SetHost stored, or nil.
 func (vm *VM) Host() any { return vm.host }
+
+// Outside runs fn from inside a host function as if the running call were
+// not there: every script call fn makes is an outermost one with a budget of
+// its own, and the running call goes on with what it had left. A host uses it
+// for a function that runs many unrelated script calls before it returns,
+// such as a test that lets a whole game tick.
+func (vm *VM) Outside(fn func()) {
+	outer, steps := vm.outer, vm.steps
+	defer func() { vm.outer, vm.steps = outer, steps }()
+	vm.outer = len(vm.frames)
+	fn()
+}
 
 // frame is one active call.
 type frame struct {

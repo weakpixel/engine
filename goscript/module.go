@@ -175,12 +175,13 @@ func (f *Func) Call(args, results []Value) (int, error) {
 	// of a running call: one register for the callee, which receives the
 	// results, then the frame with the arguments in place.
 	start, depth := 0, len(vm.frames)
-	if depth == 0 {
+	if depth == vm.outer {
 		vm.steps = vm.budget
 		if vm.budget <= 0 {
 			vm.steps = math.MaxInt64
 		}
-	} else {
+	}
+	if depth > 0 {
 		top := vm.frames[depth-1]
 		start = top.base + top.fn.proto.registers
 	}

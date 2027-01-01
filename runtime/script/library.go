@@ -177,7 +177,7 @@ func libraryFiles(fsys fs.FS) ([]string, error) {
 func (rt *Runtime) loadLibraries(fsys fs.FS, files []string) {
 	dirs := map[string][]string{}
 	for _, f := range files {
-		if !fileformat.HasSuffix(f, Suffix) {
+		if !fileformat.HasSuffix(f, Suffix) || rt.isOtherTest(f) {
 			continue
 		}
 		name, inLib := LibraryOf(f)
@@ -333,6 +333,9 @@ func (rt *Runtime) buildLibrary(l *scriptLibrary, files []goscript.SourceFile) (
 func (rt *Runtime) declare(l *scriptLibrary, files []goscript.SourceFile) (declarations, error) {
 	decls, err := parseDeclarations(files)
 	if err != nil {
+		return decls, err
+	}
+	if err := checkTestDeclarations(decls); err != nil {
 		return decls, err
 	}
 	shapes := decls.shapes()

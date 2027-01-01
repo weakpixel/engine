@@ -3,6 +3,8 @@ package script
 import (
 	"fmt"
 	"strings"
+
+	"github.com/weakpixel/engine/runtime/asset/library"
 )
 
 // PackageBehavior is the package clause of a behavior: a script a Script
@@ -59,6 +61,14 @@ func LibraryOf(path string) (name string, inLib bool) {
 func checkFileKind(path, pkg string) error {
 	lib, inLib := LibraryOf(path)
 	switch {
+	case library.IsTestScript(path) && !inLib:
+		if pkg == library.TestPackage && strings.Count(path, "/") == 1 && strings.HasPrefix(path, library.TestPackage+"/") {
+			return nil
+		}
+		if p, err := TestPackageOf(path); err == nil {
+			return fmt.Errorf("%s: package %s: a test file in %s/ starts with package %s", path, pkg, p, library.TestPackage)
+		}
+		return errTestPlace(path)
 	case inLib && lib == "":
 		return fmt.Errorf("%s: a library folder holds one folder per library: put the file in %s/<name>/", path, LibraryDir)
 	case pkg == packageSystem:

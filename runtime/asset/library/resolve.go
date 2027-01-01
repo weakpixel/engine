@@ -126,9 +126,9 @@ type folderRules struct {
 
 // newLazyCatalog lists the root of base: library.json, the root's ignore
 // file and the names of the top folders that may be packages (not
-// reserved, not ignored). It lists the root once and reads nothing below a
+// reserved, not ignored). ig has the rules that hold without a file. It lists the root once and reads nothing below a
 // package.
-func newLazyCatalog(base fs.FS) (*lazyCatalog, error) {
+func newLazyCatalog(base fs.FS, ig *Ignore) (*lazyCatalog, error) {
 	entries, err := fs.ReadDir(base, ".")
 	if err != nil {
 		return nil, fmt.Errorf("library: the file system cannot list directories and has no %s (write one with wpix assets catalog): %w", CatalogFile, err)
@@ -137,7 +137,6 @@ func newLazyCatalog(base fs.FS) (*lazyCatalog, error) {
 	if err != nil {
 		return nil, err
 	}
-	ig := &Ignore{}
 	if slices.ContainsFunc(entries, func(e fs.DirEntry) bool { return e.Name() == IgnoreFile && !e.IsDir() }) {
 		data, err := fs.ReadFile(base, IgnoreFile)
 		if err != nil {
@@ -392,6 +391,7 @@ func (c *lazyCatalog) whole() *Catalog {
 func (ig *Ignore) clone() *Ignore {
 	out := &Ignore{rules: map[string][]ignoreRule{}}
 	if ig != nil {
+		out.tests = ig.tests
 		for d, rules := range ig.rules {
 			out.rules[d] = rules
 		}

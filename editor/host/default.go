@@ -21,7 +21,7 @@ func PrefabGame() Game {
 			if assets == nil {
 				return game.Config{}, fmt.Errorf("host: the prefab editor needs the workspace's assets (a host page with assetBase)")
 			}
-			lib, err := library.Open(assets)
+			lib, err := library.Open(assets, library.WithTests())
 			if err != nil {
 				return game.Config{}, err
 			}

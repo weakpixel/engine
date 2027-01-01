@@ -66,6 +66,13 @@ type Game struct {
 	// engine.Transition named, in the order of the calls; the director
 	// registers them when installed.
 	transitions []transitionDesc
+	// tests keeps the files of the game's tests in the library.
+	tests bool
+	// asksDirect is set when main called engine.DirectRun.
+	asksDirect bool
+	// onError receives the problems of the rooms and the speech system; nil
+	// logs them.
+	onError func(error)
 }
 
 // transitionDesc is a room transition drawn by a post shader. out and in are
@@ -100,6 +107,10 @@ type Source struct {
 	// the one the game names, which it then need not do: a direct run. The
 	// startup screen stays away (room.Rooms.StartDirect).
 	Start Start
+	// Tests keeps the game's tests (library.TestFile) among its assets, for a
+	// level editor and for the program that runs them. A Start in a world of
+	// the tests does too.
+	Tests bool
 	// Direct makes engine.DirectRun() true without a Start, for a level
 	// editor, which opens the room itself.
 	Direct bool

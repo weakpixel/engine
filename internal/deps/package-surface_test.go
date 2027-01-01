@@ -12,21 +12,22 @@ import (
 func TestPackageSurface(t *testing.T) {
 	rootDir := filepath.Join("..", "..")
 	allowed := map[string]string{
-		"editor":          "editor runtime and host contracts",
-		"formats":         "public file formats",
-		"game":            "primary game facade",
-		"game/scriptgame": "script-only game loader",
-		"gfx":             "components and render data",
-		"goscript":        "standalone scripting language",
-		"input":           "input model and sources",
-		"internal":        "engine-only packages",
-		"render":          "renderer and render-facing assets",
-		"render/extract":  "render extraction systems",
-		"runtime":         "runtime domains and optional systems",
-		"support":         "host and document support",
-		"tools":           "commands and tool implementation",
-		"web":             "web build support",
-		"xmath":           "standalone game math",
+		"editor":                     "editor runtime and host contracts",
+		"formats":                    "public file formats",
+		"game":                       "primary game facade",
+		"game/scriptgame":            "script-only game loader",
+		"game/scriptgame/scripttest": "runner of a script game's tests",
+		"gfx":                        "components and render data",
+		"goscript":                   "standalone scripting language",
+		"input":                      "input model and sources",
+		"internal":                   "engine-only packages",
+		"render":                     "renderer and render-facing assets",
+		"render/extract":             "render extraction systems",
+		"runtime":                    "runtime domains and optional systems",
+		"support":                    "host and document support",
+		"tools":                      "commands and tool implementation",
+		"web":                        "web build support",
+		"xmath":                      "standalone game math",
 	}
 
 	entries, err := os.ReadDir(rootDir)

@@ -33,6 +33,12 @@ type Config struct {
 	// engine's own functions and types are in it, so a game can add its own
 	// (env.Func("game.Score", ...)). It runs once, in Install.
 	Env func(env *goscript.Env)
+	// Tests, when set, is the package whose tests this runtime runs: the
+	// import path of a script library, whose test files (*_test.gs) are then
+	// compiled with it, or library.TestPackage (see [Runtime.LoadTests]). The
+	// Engine's library must be opened with library.WithTests. Package
+	// scripttest sets it.
+	Tests string
 }
 
 // DefaultBudget is the budget of one script call when Config.Budget is 0:
@@ -87,6 +93,11 @@ type Runtime struct {
 	// (room-handle.go).
 	rooms []roomSlot
 
+	// outside counts the calls of Outside that ran (loopState).
+	outside uint32
+	// ticking is set while Outside runs ticks.
+	ticking bool
+
 	// pending are the bags created this tick on entities without one.
 	pending pendingBags
 
@@ -114,6 +125,8 @@ type Runtime struct {
 	// disabled stops the behavior runners (SetEnabled).
 	disabled bool
 
+	// tests is Config.Tests.
+	tests string
 	// libs are the script libraries loaded so far.
 	libs libraries
 	// importers are the importers of each library, for hot reload.
@@ -154,6 +167,7 @@ func Install(e *game.Engine, cfg Config) *Runtime {
 		vm:      goscript.New(goscript.Options{Output: output, Budget: budget}),
 		onErr:   cfg.OnError,
 		queries: map[queryKey]*query{},
+		tests:   cfg.Tests,
 	}
 	if rt.onErr == nil {
 		rt.onErr = func(err error) { log.Printf("script: %v", err) }

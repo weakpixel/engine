@@ -237,6 +237,7 @@ func Update(self, dt) {
 **Imports.** Any script, a library too, imports a library by its folder path from the asset root and uses its exported names: `combat.Damage(self, 3)`, `combat.Kills++`, `combat.MaxArmor`.
 The default name is the path's last element; `import c "global/lib/combat"` renames it, and an import named like an engine namespace (`math`, `prefab`, `input`, ...), `comp`, `res` or `world` needs one.
 An unknown path or name and an unused import are compile errors (`could not import "<path>": no such script library is loaded (is its package mounted?)`).
+Each file of a library imports what it uses, so several files may import the same library.
 Imports reach script libraries, and engine namespaces under a name of your choice: `import eb "ebiten"` lets a script write `eb.IsKeyPressed(eb.KeySpace)`.
 A path without a slash names an engine namespace, a library path always has one, and the two never mix up.
 The namespaces stay predeclared, so the engine API needs no import, but an import that is written must be used (`"ebiten" imported and not used`), and its name must not be a host name, a blank or dot import, or declared twice.

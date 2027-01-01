@@ -151,7 +151,7 @@ type stamp struct {
 // files ignore are left out.
 func scanAssets(root string) map[string]stamp {
 	out := map[string]stamp{}
-	ig, _ := library.ReadIgnore(os.DirFS(root)) // bad lines: wpix assets check reports them
+	ig, _ := library.ReadIgnore(os.DirFS(root), library.WithTests()) // bad lines: wpix assets check reports them
 	filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil

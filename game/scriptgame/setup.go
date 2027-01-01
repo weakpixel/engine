@@ -50,6 +50,22 @@ func (g *Game) Start(e *game.Engine) {
 	e.AddRunner(game.StageSimulate, "room loader", roomLoader{first: g.first, chosen: g.chosen})
 }
 
+// StartIn is [Game.Start] with the room start instead of the game's own, like
+// a game loaded with Source.Start. It does not change what engine.DirectRun
+// returned: see [Game.AsksDirectRun].
+func (g *Game) StartIn(e *game.Engine, start Start) {
+	e.AddRunner(game.StageSimulate, "room loader", roomLoader{chosen: start})
+}
+
+// AsksDirectRun reports whether main called engine.DirectRun, so that a game
+// that starts in a chosen room must be loaded with Source.Start.
+func (g *Game) AsksDirectRun() bool { return g.asksDirect }
+
+// OnError makes fn receive the problems of the room director and of the
+// speech system, such as a room that does not load, instead of the log. Call
+// it before [Game.Setup].
+func (g *Game) OnError(fn func(error)) { g.onError = fn }
+
 // roomLoader opens the game with a room of a world, through the room
 // director that Setup installed.
 type roomLoader struct{ first, chosen Start }

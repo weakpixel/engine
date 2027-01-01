@@ -1,6 +1,7 @@
 package script
 
 import (
+	"errors"
 	"fmt"
 	"unsafe"
 
@@ -109,7 +110,7 @@ func (rt *Runtime) queryMethods() map[string]func(*goscript.Call) error {
 // queryRange starts `for e := range q`: it takes a cursor slot of the
 // running call. The slots are reused from call to call, and a loop that
 // runs to its end gives its slot back, so steady-state loops allocate
-// nothing. The state is the slot index.
+// nothing. The state is the slot (loopState).
 func queryRange(vm *goscript.VM, v goscript.Value) (goscript.Value, error) {
 	rt := runtimeOf(vm)
 	q := rt.queryOf(v)
@@ -118,16 +119,37 @@ func queryRange(vm *goscript.VM, v goscript.Value) (goscript.Value, error) {
 	}
 	rt.cursors[rt.ncursor] = q.q.Cursor()
 	rt.ncursor++
-	return goscript.Int(int64(rt.ncursor - 1)), nil
+	return goscript.Int(rt.loopState(rt.ncursor - 1)), nil
+}
+
+// loopState packs the slot of a loop with the number of times game ticks ran
+// inside a script call ([Runtime.Outside]), so a loop that was open across
+// such ticks is found: the scripts of those ticks reused its slot.
+func (rt *Runtime) loopState(slot int) int64 { return int64(rt.outside)<<32 | int64(slot) }
+
+// errLoopTicked is the error of a loop whose body ran ticks of the game.
+var errLoopTicked = errors.New("the loop's body ran ticks of the game, which may have changed what it loops over: collect the entities in a list first")
+
+// loopSlot returns the slot of a loop, or an error when ticks ran since it
+// started.
+func (rt *Runtime) loopSlot(state int64) (int, error) {
+	if uint32(state>>32) != rt.outside {
+		return 0, errLoopTicked
+	}
+	return int(uint32(state)), nil
 }
 
 // queryNext yields the next entity of the loop's cursor.
 func queryNext(vm *goscript.VM, _ goscript.Value, state *goscript.Value) (goscript.Value, goscript.Value, bool, error) {
 	rt := runtimeOf(vm)
-	slot, _ := state.AsInt()
+	packed, _ := state.AsInt()
+	slot, err := rt.loopSlot(packed)
+	if err != nil {
+		return goscript.Value{}, goscript.Value{}, false, err
+	}
 	cur := &rt.cursors[slot]
 	if !cur.Next() {
-		if int(slot) == rt.ncursor-1 {
+		if slot == rt.ncursor-1 {
 			rt.ncursor--
 		}
 		return goscript.Value{}, goscript.Value{}, false, nil

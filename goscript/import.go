@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -155,7 +156,7 @@ func (m *Module) importGlobal(ref int) (lib *Module, g int, msg string) {
 type pkgImport struct {
 	name string
 	path string
-	pos  token.Pos
+	pos  token.Pos // in the last file that has the import
 	lib  *Library
 	prog *Program // the library's program when the script compiled
 	used bool
@@ -184,13 +185,17 @@ func (c *compiler) collectImports(file *ast.File) {
 			c.collectNamespaceImport(spec, p, name, pos)
 			continue
 		}
-		c.prog.importPaths = append(c.prog.importPaths, p)
+		if !slices.Contains(c.prog.importPaths, p) { // files of a library may import the same one
+			c.prog.importPaths = append(c.prog.importPaths, p)
+		}
 		if c.env != nil && c.env.taken(name) {
 			c.d.errorf(pos, "import name %s is a host name: give the import another name (import my%s %q)", name, upperFirst(name), p)
 			continue
 		}
-		if _, dup := c.module.names[name]; dup {
-			c.d.errorf(pos, "%s redeclared in this block", name)
+		if sym, dup := c.module.names[name]; dup {
+			if !c.sameImport(sym, p, pos) {
+				c.d.errorf(pos, "%s redeclared in this block", name)
+			}
 			continue
 		}
 		var lib *Library
@@ -212,6 +217,18 @@ func (c *compiler) collectImports(file *ast.File) {
 	}
 }
 
+// sameImport reports whether the import at pos, whose name is taken by sym,
+// is the import of path p again in another file of the program. Each file of a
+// library lists what it uses, as in Go; they share the one name.
+func (c *compiler) sameImport(sym *symbol, p string, pos token.Pos) bool {
+	imp := sym.pkg
+	if imp == nil || imp.path != p || c.d.fset.File(imp.pos) == c.d.fset.File(pos) {
+		return false
+	}
+	imp.pos = pos
+	return true
+}
+
 // collectNamespaceImport declares name for the host namespace p: import eb
 // "ebiten" lets the script write eb.Name for ebiten.Name. The namespaces
 // stay predeclared, so the import is optional, but once written it must be
@@ -221,8 +238,10 @@ func (c *compiler) collectNamespaceImport(spec *ast.ImportSpec, p, name string, 
 		c.d.errorf(pos, "import name %s is a host name: give the import another name (import my%s %q)", name, upperFirst(name), p)
 		return
 	}
-	if _, dup := c.module.names[name]; dup {
-		c.d.errorf(pos, "%s redeclared in this block", name)
+	if sym, dup := c.module.names[name]; dup {
+		if !c.sameImport(sym, p, pos) {
+			c.d.errorf(pos, "%s redeclared in this block", name)
+		}
 		return
 	}
 	imp := &pkgImport{name: name, path: p, pos: spec.Path.Pos()}

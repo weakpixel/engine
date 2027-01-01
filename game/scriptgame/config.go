@@ -28,7 +28,11 @@ func (g *Game) UseStartup() bool { return g.startup && g.chosen.World == "" }
 // accept) comes back as an error naming the action. The actions are built
 // anew by every call, so one Game configures any number of engines.
 func (g *Game) Config(cfg game.Config, assets fs.FS) (game.Config, error) {
-	lib, err := library.Open(assets)
+	var opts []library.Option
+	if g.tests {
+		opts = append(opts, library.WithTests())
+	}
+	lib, err := library.Open(assets, opts...)
 	if err != nil {
 		return cfg, err
 	}

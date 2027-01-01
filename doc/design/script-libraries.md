@@ -14,6 +14,7 @@ The host's `Importer` (`Env.SetImporter`) returns a `Library`, a stable handle p
   `GETIMPORT` and `SETIMPORT` use a per-module slot that caches the library module and global index, checked with one atomic load, so a call through an import allocates nothing; a library has one set of globals for all importers.
 - **A reload rebinds without recompiling:** a slot finds its name again on first use after a new bind, and a missing name or an unbound library is a runtime error at the use.
   Folded constants cannot follow, so the host recompiles importers when `Program.SameConsts` reports a change.
+- **The files of a library share their import names:** they compile as one module, so the same import in a second file is the same name, and one name for two libraries is an error.
 - **The host orders loading:** `ImportPaths` reads a file's imports without compiling it, and an import of a library that is not bound yet fails (`library is not loaded`), which also catches cycles.
 
 ## Libraries in asset packages

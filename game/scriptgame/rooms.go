@@ -133,7 +133,9 @@ func (d *describer) addRooms(rc roomConfig) {
 		rc.cfg.Default = *name
 	}
 	g.steps = append(g.steps, func(e *game.Engine) {
-		r := room.Install(e, rc.install(e))
+		cfg := rc.install(e)
+		cfg.OnError = g.onError
+		r := room.Install(e, cfg)
 		for _, t := range g.transitions {
 			r.RegisterTimed(t.name, room.Shader(e, t.shader), t.out, t.in)
 		}
