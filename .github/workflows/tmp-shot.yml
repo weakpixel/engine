@@ -1,0 +1,26 @@
+name: tmp-shot
+on:
+  push:
+    branches: [chore/try-hidden-window]
+jobs:
+  shot:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults: {run: {shell: bash}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: {go-version-file: go.mod}
+      - run: go test -tags ebitentest -count=1 -run TestShot -v ./tools/wpix-runtime
+      - run: |
+          go build -o build/rt.exe ./tools/wpix-runtime
+          go build -o build/ed.exe ./tools/wpix-editor
+          go run ./tools/wpix new --no-git build/g
+          build/rt.exe --shot build/out/start.png --shot-at 1,60 build/g
+          build/ed.exe build/g/assets/global/sprites/player.png --shot build/out/tool.png
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: "shots-${{ matrix.os }}", path: build/out}
