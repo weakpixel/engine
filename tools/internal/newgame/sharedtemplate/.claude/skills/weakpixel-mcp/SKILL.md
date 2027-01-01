@@ -24,12 +24,13 @@ description: Use the weakpixel MCP server (tools such as project_info, read_docu
 
 ## Running the game (Go projects)
 
-- `game_start` with `path` (a world or prefab) and optional `room` builds the editor package and opens a window the developer can watch. Edits you make show in it at once; drags in the window are written to the file.
+- `game_start` with `path` (a world or prefab) and optional `room` starts the game's editor build (a script game downloads it once with its engine version) and opens a window the developer can watch. Edits you make show in it at once; drags in the window are written to the file.
 - `play`, `pause`, `step` (`count` ticks of a paused game), `send_input` (keys, mouse, a virtual gamepad for a number of ticks) and `stop` (back to the document's state).
 - `inspect_entities` reads live component values, `list_live_objects` lists the objects, `read_logs` reads the game's output and errors.
 - `screenshot` returns a PNG you can look at. Use it to check what you changed. For a repeatable picture pause first and `step`, instead of capturing a running game.
-- After a change to Go code call `game_rebuild`; a compile error comes back and the old game keeps running.
-- `headless: true` runs without a window (CI): everything works except screenshots.
+- After a change to Go code, or to `game.gs` or `game.json` of a script game, call `game_rebuild`; an error comes back and the old game keeps running. Script libraries reload by themselves.
+- `headless: true` shows no window (CI). Screenshots then need a display: on a Linux machine without one the server must run as `xvfb-run -a wpix mcp`.
+- `max_size` of `screenshot` and `tool_screenshot` returns a smaller picture: about 800 is enough for a layout, take the full size for small text.
 - One game runs at a time. `game_stop` when you are done.
 
 ## Effects, animations and previews (Go projects)

@@ -378,7 +378,7 @@ func (c *toolClient) peek() (info toolInfo, state json.RawMessage, notes []strin
 
 // screenshot asks the tool for a capture and waits for the answer with the
 // request's id.
-func (c *toolClient) screenshot(ctx context.Context, target string, scale int, keepAlpha bool) (shotAnswer, error) {
+func (c *toolClient) screenshot(ctx context.Context, shot shotArgs) (shotAnswer, error) {
 	c.mu.Lock()
 	c.idN++
 	id := fmt.Sprintf("mcp-%d", c.idN)
@@ -390,7 +390,7 @@ func (c *toolClient) screenshot(ctx context.Context, target string, scale int, k
 		delete(c.shots, id)
 		c.mu.Unlock()
 	}()
-	req := map[string]any{"type": "screenshot", "id": id, "target": target, "scale": scale, "keepAlpha": keepAlpha}
+	req := map[string]any{"type": "screenshot", "id": id, "target": shot.Target, "scale": shot.Scale, "keepAlpha": shot.KeepAlpha, "maxSize": shot.MaxSize}
 	if err := c.send(req); err != nil {
 		return shotAnswer{}, err
 	}
@@ -407,7 +407,7 @@ func (c *toolClient) screenshot(ctx context.Context, target string, scale int, k
 	case <-c.closedCh:
 		return shotAnswer{}, errToolGone
 	case <-timer.C:
-		return shotAnswer{}, fmt.Errorf("the tool did not answer the screenshot within %v (a tool without a window draws nothing)", shotTimeout)
+		return shotAnswer{}, fmt.Errorf("the tool did not answer the screenshot within %v (an older engine draws nothing without a window)", shotTimeout)
 	}
 }
 

@@ -20,6 +20,7 @@ import (
 	"github.com/weakpixel/engine/editor/toolshell"
 	"github.com/weakpixel/engine/editor/toolshell/debugpanel"
 	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/internal/editorapp"
 	"github.com/weakpixel/engine/internal/shotenv"
 )
@@ -104,9 +105,15 @@ func Run(opts Options) error {
 
 // newEngine is the engine a tool runs on: the logical screen is the window
 // itself, the tool's assets come from fsys, and the asset folder is polled so
-// a file edited on disk reloads. A headless engine has no sound.
+// a file edited on disk reloads. A headless engine has no sound and reads no
+// device.
 func newEngine(kind editorapp.Kind, fsys fs.FS, sh *toolshell.Shell, headless bool, onError func(error)) *game.Engine {
+	var in game.InputConfig
+	if headless {
+		in.Source = &input.ManualSource{}
+	}
 	return game.New(game.Config{
+		Input: in,
 		Width: editorapp.FillWindow, Height: editorapp.FillWindow, IntegerScale: true,
 		NoAudio:       !kind.Sound || headless,
 		FS:            fsys,

@@ -10,6 +10,8 @@ import (
 	"runtime"
 	"sync"
 	"time"
+
+	"github.com/weakpixel/engine/support/release"
 )
 
 // toolPackage is the package of the engine's native wpix-editor, built from
@@ -101,11 +103,15 @@ func (e *toolBuildError) Error() string {
 }
 
 // build compiles the tool into build/wpix-mcp/ of the project (never next to
-// the source) and returns the binary. The Go build cache makes a repeat cheap.
+// the source) and returns the binary; a script game gets that of its engine
+// release. The Go build cache makes a repeat cheap.
 func (m *toolManager) build(ctx context.Context) (string, time.Duration, error) {
 	p := m.t.p
+	if p.Script {
+		return p.scriptEditor(ctx, release.ToolEditor)
+	}
 	if moduleRoot(p.Root) == "" {
-		return "", 0, errors.New("tool_open builds the engine's wpix-editor from the project's Go module, and the project has no go.mod (a script game has none: open the file in the studio or with wpix-editor)")
+		return "", 0, errors.New("tool_open builds the engine's wpix-editor from the project's Go module, and the project has no go.mod")
 	}
 	name := "wpix-editor"
 	if runtime.GOOS == "windows" {

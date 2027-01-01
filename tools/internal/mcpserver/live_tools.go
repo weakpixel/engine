@@ -9,11 +9,37 @@ import (
 	"github.com/weakpixel/engine/tools/internal/mcp"
 )
 
-type screenshotArgs struct {
+// shotArgs are the arguments of a picture of the game or a tool.
+type shotArgs struct {
 	Target    string `json:"target"`
 	Scale     int    `json:"scale"`
+	MaxSize   int    `json:"max_size"`
 	KeepAlpha bool   `json:"keep_alpha"`
-	Last      bool   `json:"last"`
+}
+
+// shotSchema describes shotArgs.
+func shotSchema() map[string]*mcp.Schema {
+	return map[string]*mcp.Schema{
+		"target":     mcp.Enum("game (default) or window", "game", "window"),
+		"scale":      mcp.Integer("whole-number scale of a game capture, 1 to 8 (default 1)", 1, 8),
+		"max_size":   mcp.Integer("scale the picture down to at most this many pixels on its longer side, such as 800 to check a layout; small text gets hard to read (default: full size)", 1, 4096),
+		"keep_alpha": mcp.Boolean("keep transparency instead of the opaque picture"),
+	}
+}
+
+// shotResult is the answer with a picture.
+func shotResult(ans shotAnswer, info map[string]any) *mcp.Result {
+	info["width"], info["height"], info["tick"] = ans.Width, ans.Height, ans.Tick
+	text, _ := json.Marshal(info)
+	res := mcp.TextResult(string(text))
+	res.Content = append(res.Content, mcp.ImageResult(ans.PNG, "image/png").Content...)
+	res.StructuredContent = map[string]any{"width": ans.Width, "height": ans.Height, "tick": ans.Tick}
+	return res
+}
+
+type screenshotArgs struct {
+	shotArgs
+	Last bool `json:"last"`
 }
 
 // screenshot asks the game for a picture over the bridge's screenshot
@@ -35,19 +61,12 @@ func (t *tools) screenshot(ctx context.Context, raw json.RawMessage) (*mcp.Resul
 			return nil, errors.New("the game has not taken a capture of its own yet (the screenshot key, F12 by default, takes one in the window); call screenshot without last")
 		}
 		ans = *last
-	case s.headless:
-		return nil, errors.New("this game runs without a window and draws nothing, so it cannot take a screenshot: game_stop, then game_start without headless")
 	default:
-		if ans, err = s.cl.screenshot(ctx, a.Target, a.Scale, a.KeepAlpha); err != nil {
+		if ans, err = s.cl.screenshot(ctx, a.shotArgs); err != nil {
 			return nil, err
 		}
 	}
-	info, _ := json.Marshal(map[string]any{"width": ans.Width, "height": ans.Height, "tick": ans.Tick, "id": ans.ID})
-	res := mcp.TextResult(string(info))
-	img := mcp.ImageResult(ans.PNG, "image/png")
-	res.Content = append(res.Content, img.Content...)
-	res.StructuredContent = map[string]any{"width": ans.Width, "height": ans.Height, "tick": ans.Tick}
-	return res, nil
+	return shotResult(ans, map[string]any{"id": ans.ID}), nil
 }
 
 type inspectArgs struct {
@@ -161,6 +180,8 @@ func (t *tools) sendInput(ctx context.Context, a inputArgs) (any, error) {
 }
 
 func (t *tools) liveTools() []*mcp.Tool {
+	shot := shotSchema()
+	shot["last"] = mcp.Boolean("return the game's latest own capture (hotkey) instead of taking one")
 	names := func(desc string) *mcp.Schema {
 		return &mcp.Schema{Type: "array", Items: mcp.String("name"), Description: desc}
 	}
@@ -210,14 +231,9 @@ func (t *tools) liveTools() []*mcp.Tool {
 		{
 			Name: "screenshot", Title: "Take a screenshot",
 			Description: "Returns a PNG of the running game. target game (default) is the game's own picture at its logical size, scale 1 to 8 " +
-				"multiplies it; target window is the whole window with the letterbox. Needs a game with a window (not headless). last: true " +
+				"multiplies it; target window is the whole window with the letterbox. A headless game needs a display for it (xvfb-run on Linux). last: true " +
 				"returns the capture the developer took with the screenshot key in the window instead of taking a new one. Nothing is written to disk.",
-			Input: mcp.Object(map[string]*mcp.Schema{
-				"target":     mcp.Enum("game (default) or window", "game", "window"),
-				"scale":      mcp.Integer("whole-number scale of a game capture, 1 to 8 (default 1)", 1, 8),
-				"keep_alpha": mcp.Boolean("keep transparency instead of the opaque picture"),
-				"last":       mcp.Boolean("return the game's latest own capture (hotkey) instead of taking one"),
-			}),
+			Input:       mcp.Object(shot),
 			Annotations: readOnly,
 			Handler:     t.screenshot,
 		}}

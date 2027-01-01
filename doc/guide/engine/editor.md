@@ -366,7 +366,7 @@ go tool wpix-editor help
 
 `--sheet <export>` is only for a new `.anim.json`; on any other file it is a usage error. `go tool wpix-editor --help` lists the kinds. Usage errors (no file, two files, a file of no kind, a flag for the wrong kind) exit with 2, other failures with 1.
 
-With `WPIX_BRIDGE` set, a native program drives it instead of a person: it connects to the host, sends the tool's controls and takes values and commands over the [tool protocol](../../design/tool-protocol.md), and a document tool edits through the host, which owns the file and so must find it: a missing file is an error, and there is no starter. The window stays unless `WPIX_HEADLESS=1`. The tool ends when the host closes the connection. The [MCP server](../tools.md#tools) is such a host; the variables are in [dev-tools](dev-tools.md#host-variables).
+With `WPIX_BRIDGE` set, a native program drives it instead of a person: it connects to the host, sends the tool's controls and takes values and commands over the [tool protocol](../../design/tool-protocol.md), and a document tool edits through the host, which owns the file and so must find it: a missing file is an error, and there is no starter. The window shows unless `WPIX_HEADLESS=1`. The tool ends when the host closes the connection. The [MCP server](../tools.md#tools) is such a host; the variables are in [dev-tools](dev-tools.md#host-variables).
 
 A Go project made by `wpix new --go` has the tool. For an existing one, add it once:
 

@@ -41,6 +41,10 @@ const DefaultURL = "https://github.com/weakpixel/engine/releases/download"
 // ChecksumsFile is the name of the checksum list of a release.
 const ChecksumsFile = "checksums.txt"
 
+// ErrNoAsset is in the error of [Ensure] for a release without the asset, such
+// as one older than the asset.
+var ErrNoAsset = errors.New(ChecksumsFile + " has no asset")
+
 // Version is the engine release this program belongs to, set by the release
 // build with -ldflags "-X github.com/weakpixel/engine/support/release.Version=v0.3.0".
 // "" for a program built from a checkout.
@@ -73,8 +77,11 @@ func RuntimeAsset() string { return RuntimeAssetFor(runtime.GOOS + "_" + runtime
 
 // RuntimeAssetFor is the asset name of the native wpix-runtime of target
 // ("<os>_<arch>"), with .exe on windows.
-func RuntimeAssetFor(target string) string {
-	name := "wpix-runtime_" + target
+func RuntimeAssetFor(target string) string { return programAsset("wpix-runtime", target) }
+
+// programAsset is the asset name of program for target.
+func programAsset(program, target string) string {
+	name := program + "_" + target
 	if strings.HasPrefix(target, "windows_") {
 		name += ".exe"
 	}
@@ -192,7 +199,7 @@ func checksum(list []byte, asset string) (string, error) {
 			return sum, nil
 		}
 	}
-	return "", fmt.Errorf("%s has no asset %s", ChecksumsFile, asset)
+	return "", fmt.Errorf("%w %s", ErrNoAsset, asset)
 }
 
 // writeAtomic writes data to a temporary file next to path and renames it.

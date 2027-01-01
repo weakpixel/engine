@@ -78,6 +78,31 @@ type godFile struct {
 // left the GOD) is ignored. All problems (unreadable file, bad JSON,
 // unsupported version, conflicts) are reported together.
 func loadDocument(title string, files []string) (*document, error) {
+	sources, readErr := readSources(files)
+	doc, err := mergeDocument(title, sources)
+	if err := errors.Join(readErr, err); err != nil {
+		return nil, err
+	}
+	return doc, nil
+}
+
+// readSources reads the files that can be read and reports the others.
+func readSources(files []string) ([]Source, error) {
+	var sources []Source
+	var errs []error
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		sources = append(sources, Source{Name: file, Data: data})
+	}
+	return sources, errors.Join(errs...)
+}
+
+// mergeDocument is loadDocument for texts.
+func mergeDocument(title string, files []Source) (*document, error) {
 	var errs []error
 	comps, resources := map[string]*component{}, map[string]*component{}
 	merge := func(into map[string]*component, what, source string, list []god.ComponentSchema) {
@@ -94,22 +119,17 @@ func loadDocument(title string, files []string) (*document, error) {
 	var loaded []godFile
 	var sources []string
 	for _, file := range files {
-		data, err := os.ReadFile(file)
-		if err != nil {
-			errs = append(errs, err)
-			continue
-		}
 		var f godFile
-		if err := json.Unmarshal(data, &f); err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", file, err))
+		if err := json.Unmarshal(file.Data, &f); err != nil {
+			errs = append(errs, fmt.Errorf("%s: %w", file.Name, err))
 			continue
 		}
 		if f.Version != supportedVersion {
-			errs = append(errs, fmt.Errorf("%s: unsupported version %d (want %d); regenerate with wpix gen", file, f.Version, supportedVersion))
+			errs = append(errs, fmt.Errorf("%s: unsupported version %d (want %d); regenerate with wpix gen", file.Name, f.Version, supportedVersion))
 			continue
 		}
 		loaded = append(loaded, f)
-		sources = append(sources, file)
+		sources = append(sources, file.Name)
 	}
 
 	for i, f := range loaded {

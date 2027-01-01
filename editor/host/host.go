@@ -121,12 +121,18 @@ type Page struct {
 	AssetList string
 	// AssetBase is the URL of the workspace's asset root, "" for none.
 	AssetBase string
-	// Headless runs without a window or sound: [Build] sets Config.NoAudio
-	// and, when the config has no input source, an input.ManualSource, and
-	// [Run] ticks the engine on a timer instead of ebiten.RunGame. Nothing
-	// is drawn, so screenshots are not served. It needs a bridge to a host
-	// (the game ends with the connection).
+	// Headless runs without a visible window and without sound: [Build] sets
+	// Config.NoAudio and, when the config has no input source, an
+	// input.ManualSource, and [Run] uses [headless.Run], which still draws
+	// where the machine has a display. It needs a bridge to a host (the game
+	// ends with the connection).
 	Headless bool
+	// Play starts Play once the file is open. It is for a start without an
+	// editor host; a host sends a message.
+	Play bool
+	// Ending, when set, runs when the game is over and before its window
+	// closes, which on Linux may block (see shotenv.EndWithin).
+	Ending func()
 	// Connect connects the bridge to the editor host. Nil, or returning
 	// false, runs a plain editor session.
 	Connect func(editor.Config) (*bridge.Bridge, bool)
@@ -151,10 +157,14 @@ func PageFromHost() Page {
 	}
 }
 
+// runHeadless is headless.Run; tests replace it, because a process can open one
+// window only and ends with it.
+var runHeadless = headless.Run
+
 // Run is the main of an editor build: it builds the game for the page it
 // runs in and runs it until the window closes.
 //
-// With WPIX_HEADLESS=1 there is no window ([Page.Headless]); see
+// With WPIX_HEADLESS=1 there is no visible window ([Page.Headless]); see
 // [headless.Run].
 func Run(g Game) error { return RunPage(g, PageFromHost()) }
 
@@ -178,7 +188,7 @@ func RunPage(g Game, p Page) error {
 		if !connected {
 			return fmt.Errorf("host: %s=1 needs a host to run for: set %s", hostlink.EnvHeadless, hostlink.EnvBridge)
 		}
-		return headless.Run(e)
+		return runHeadless(e)
 	}
 	ebiten.SetWindowSize(1280, 720)
 	ebiten.SetWindowTitle("Weakpixel Engine editor")
@@ -191,9 +201,26 @@ func RunPage(g Game, p Page) error {
 	// In a web page the screen is transparent, so the bars around the
 	// game's letterboxed screen show the page's background (the host's
 	// light or dark look) instead of black.
-	runErr := ebiten.RunGameWithOptions(e, &ebiten.RunGameOptions{ScreenTransparent: transparentScreen})
+	runErr := ebiten.RunGameWithOptions(&endingGame{e, p.Ending}, &ebiten.RunGameOptions{ScreenTransparent: transparentScreen})
 	e.Close()
 	return runErr
+}
+
+// endingGame is an engine that calls ending, unless it is nil, when its Update
+// ends the game.
+type endingGame struct {
+	*game.Engine
+	ending func()
+}
+
+// Update implements ebiten.Game.
+func (g *endingGame) Update() error {
+	err := g.Engine.Update()
+	if err != nil && g.ending != nil {
+		g.ending()
+		g.ending = nil
+	}
+	return err
 }
 
 // Build creates the engine and the editor session for page p without
@@ -224,8 +251,8 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 	if path == "" {
 		path = g.World
 	}
-	// A headless run ticks on its own clock (headless.Run): no pacing.
-	ecfg := editor.Config{Path: path, FixedRate: p.Headless, Screen: gameScreen(cfg), IntegerScale: cfg.IntegerScale}
+	// Nobody watches a headless run or one that takes pictures: no pacing.
+	ecfg := editor.Config{Path: path, FixedRate: p.Headless || game.IsHidden(), Screen: gameScreen(cfg), IntegerScale: cfg.IntegerScale}
 	if stage == StagePrefab {
 		ecfg.Stage = &editor.Stage{}
 		cfg.Background = prefabBackground
@@ -292,6 +319,9 @@ func Build(g Game, p Page) (*game.Engine, *editor.Session, error) {
 		if err := sess.Open(data); err != nil {
 			e.Close()
 			return nil, nil, err
+		}
+		if p.Play {
+			sess.Play()
 		}
 	}
 	return e, sess, nil

@@ -16,6 +16,9 @@
 #   native_editor        wpix-editor_<os>_<arch>[.exe], the native editor (the tools of
 #                        wpix-editor in a window), built like the runtime.
 #   editor_<os>_<arch>   The native editor of one platform.
+#   level_editor         wpix-level-editor_<os>_<arch>[.exe], the level editor of script games
+#                        in a window of its own (wpix mcp runs it), built like the runtime.
+#   level_editor_<os>_<arch>  The level editor of one platform.
 #   web                  wpix-runtime_web.zip: wpix-runtime.wasm, wasm_exec.js, index.html.
 #   editor               wpix-editor_level.zip (the level editor of script games) and
 #                        wpix-editor_tools.zip (the tool editors): each game.wasm and
@@ -27,7 +30,7 @@
 set -eu
 
 if [ $# -lt 2 ]; then
-	echo "usage: build.sh <version> <outdir> [wpix|runtime|runtime_<os>_<arch>|native_editor|editor_<os>_<arch>|web|editor|checksums ...]" >&2
+	echo "usage: build.sh <version> <outdir> [wpix|runtime|runtime_<os>_<arch>|native_editor|editor_<os>_<arch>|level_editor|level_editor_<os>_<arch>|web|editor|checksums ...]" >&2
 	exit 2
 fi
 version=$1
@@ -54,23 +57,23 @@ exe_suffix() {
 	case $1 in windows_*) printf '.exe' ;; esac
 }
 
-# build_go <target> <package> <output prefix>: one program, without cgo.
+# build_go <target> <package> <output prefix> [<build tags>]: one program, without cgo.
 build_go() {
 	goos=${1%_*}
 	goarch=${1#*_}
 	name=$3_$1$(exe_suffix "$1")
 	echo "build $name"
-	CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -ldflags "$ldflags" -o "$out/$name" "$2"
+	CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -tags "${4:-}" -ldflags "$ldflags" -o "$out/$name" "$2"
 }
 
-# build_all <package> <output prefix>: one program for every target.
+# build_all <package> <output prefix> [<build tags>]: one program for every target.
 build_all() {
 	for t in $targets; do
-		build_go "$t" "$1" "$2"
+		build_go "$t" "$@"
 	done
 }
 
-# build_one <target> <package> <output prefix>: build_go for a target named
+# build_one <target> <package> <output prefix> [<build tags>]: build_go for a target named
 # on the command line.
 build_one() {
 	case " $targets " in
@@ -137,7 +140,7 @@ build_checksums() {
 }
 
 if [ $# -eq 0 ]; then
-	set -- wpix runtime native_editor web editor checksums
+	set -- wpix runtime native_editor level_editor web editor checksums
 fi
 for part in "$@"; do
 	case $part in
@@ -147,6 +150,8 @@ for part in "$@"; do
 	checksums) build_checksums ;;
 	runtime) build_all ./tools/wpix-runtime wpix-runtime ;;
 	runtime_*) build_one "${part#runtime_}" ./tools/wpix-runtime wpix-runtime ;;
+	level_editor) build_all ./tools/wpix-runtime wpix-level-editor editor ;;
+	level_editor_*) build_one "${part#level_editor_}" ./tools/wpix-runtime wpix-level-editor editor ;;
 	native_editor) build_all ./tools/wpix-editor wpix-editor ;;
 	editor_*) build_one "${part#editor_}" ./tools/wpix-editor wpix-editor ;;
 	*)

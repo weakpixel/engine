@@ -241,14 +241,14 @@ func TestScreenshotPairing(t *testing.T) {
 			map[string]any{"type": "screenshot", "id": m["id"], "png": []byte("mine"), "width": 3, "height": 2, "tick": 42},
 		}
 	}
-	a, err := cl.screenshot(context.Background(), "game", 2, false)
+	a, err := cl.screenshot(context.Background(), shotArgs{Target: "game", Scale: 2, MaxSize: 800})
 	if err != nil || string(a.PNG) != "mine" || a.Width != 3 || a.Tick != 42 {
 		t.Fatalf("answer %+v, %v", a, err)
 	}
 	if last := cl.latestShot(); last == nil || string(last.PNG) != "hotkey" {
 		t.Errorf("latest capture %+v", last)
 	}
-	if _, err := cl.screenshot(context.Background(), "window", 1, false); err == nil || !strings.Contains(err.Error(), "no window yet") {
+	if _, err := cl.screenshot(context.Background(), shotArgs{Target: "window", Scale: 1}); err == nil || !strings.Contains(err.Error(), "no window yet") {
 		t.Errorf("error answer: %v", err)
 	}
 	var sent map[string]any
@@ -258,7 +258,7 @@ func TestScreenshotPairing(t *testing.T) {
 			break
 		}
 	}
-	if sent["target"] != "game" || sent["scale"] != float64(2) || sent["id"] == "" {
+	if sent["target"] != "game" || sent["scale"] != float64(2) || sent["maxSize"] != float64(800) || sent["id"] == "" {
 		t.Errorf("request %v", sent)
 	}
 }

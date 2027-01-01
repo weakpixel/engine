@@ -49,7 +49,7 @@ See [wpix-editor](../engine/editor.md#wpix-editor).
 
 ## With an AI agent
 
-[`wpix mcp`](../tools.md#mcp) lets an AI agent read and edit the worlds, prefabs and scripts of a Go game, run it and look at screenshots.
+[`wpix mcp`](../tools.md#mcp) lets an AI agent read and edit the worlds and prefabs of a game, run it and look at screenshots.
 
 ## Your own components in the editor
 

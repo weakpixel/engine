@@ -87,7 +87,7 @@ The host listens on `127.0.0.1:0` and starts the editor build with `WPIX_BRIDGE`
 The game sends the token as the first line, then each message is one JSON object per line (a JSON text holds no raw newline).
 Stdin and stdout were rejected because games print to stdout, and extra file descriptors because `exec.Cmd.ExtraFiles` does not exist on Windows.
 When the host closes the connection the bridge quits the engine at its next tick.
-A headless run (`headless.Run`) calls `Engine.Update` on a ticker without `ebiten.RunGame`, with no sound and a manual input source; since nothing is drawn, a `screenshot` is never answered, which the host must know.
+A headless run (`headless.Run`) has no sound and a manual input source. Where the machine has a display it uses a hidden window, so it draws and answers `screenshot`; elsewhere `headless.Tick` calls `Engine.Update` on a ticker, and a `screenshot` is answered with an error.
 This is a transport only: the messages are the same.
 The first user is `wpix mcp` ([tools.md](../guide/tools.md#the-game)), whose host side is `tools/internal/mcpserver`; it hosts `wpix-editor` tools the same way.
 It cannot import `bridge` (Ebiten), so it repeats the message shapes and a test checks the constants.

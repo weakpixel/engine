@@ -113,10 +113,6 @@ func TestGameProcess(t *testing.T) {
 		t.Error("place_object changed nothing")
 	}
 
-	if shot, _ := callRaw(t, s, "screenshot", `{}`); shot != nil && !shot.IsError {
-		t.Error("screenshot of a headless game was not refused")
-	}
-
 	stopped := mustCall(t, s, "game_stop", `{}`)
 	if stopped["stopped"] != true {
 		t.Fatalf("game_stop = %v", stopped)

@@ -2,6 +2,8 @@ package mcpserver
 
 import (
 	"bytes"
+	"encoding/base64"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -10,6 +12,9 @@ import (
 	"time"
 
 	"github.com/weakpixel/engine/editor/fxedit"
+	"github.com/weakpixel/engine/internal/shotenv"
+	"github.com/weakpixel/engine/support/release"
+	"github.com/weakpixel/engine/tools/internal/mcp"
 	"github.com/weakpixel/engine/tools/internal/newgame"
 )
 
@@ -94,12 +99,90 @@ func TestIntegration(t *testing.T) {
 	if logs["lines"] == nil {
 		t.Errorf("read_logs = %v", logs)
 	}
-	if shot, _ := callRaw(t, s, "screenshot", `{}`); shot == nil || !shot.IsError {
-		t.Error("a headless game took a screenshot")
-	}
+	checkHeadlessShot(t, s, "screenshot")
 	if st := mustCall(t, s, "game_stop", `{}`); st["stopped"] != true {
 		t.Errorf("game_stop = %v", st)
 	}
+}
+
+// checkHeadlessShot takes a small picture of what runs headless: it comes where
+// the machine has a display, and is refused with the reason elsewhere.
+func checkHeadlessShot(t *testing.T, s *mcp.Server, tool string) {
+	t.Helper()
+	res, _ := callRaw(t, s, tool, `{"max_size":100}`)
+	if shotenv.CheckDisplay() != nil {
+		if res == nil || !res.IsError || !strings.Contains(res.Content[0].Text, "xvfb-run") {
+			t.Errorf("%s without a display = %+v", tool, res)
+		}
+		return
+	}
+	if res == nil || res.IsError || len(res.Content) != 2 {
+		t.Fatalf("%s = %+v", tool, res)
+	}
+	data, err := base64.StdEncoding.DecodeString(res.Content[1].Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if size, err := png.DecodeConfig(bytes.NewReader(data)); err != nil || max(size.Width, size.Height) != 100 {
+		t.Errorf("%s: %dx%d, %v", tool, size.Width, size.Height, err)
+	}
+}
+
+// TestScriptGameIntegration drives a script game as wpix new makes it: no Go
+// module, the editors are those of this checkout.
+func TestScriptGameIntegration(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds and runs two programs")
+	}
+	t.Setenv(release.EnvEngineDir, "../../..")
+	dir := scriptGame(t)
+	s, _, tl, err := build(Options{ProjectOptions: ProjectOptions{Dir: dir}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(tl.game.shutdown)
+	t.Cleanup(tl.tool.shutdown)
+
+	const world = "start/start.world.json"
+	if out := mustCall(t, s, "game_start", `{"path":"`+world+`","room":"start","headless":true}`); out["objects"] != float64(1) {
+		t.Fatalf("game_start = %v", out)
+	}
+	checkHeadlessShot(t, s, "screenshot")
+	mustCall(t, s, "set_field", `{"path":"`+world+`","room":"start","id":"player","component":"Transform","field":["Pos","X"],"value":60}`)
+	mustContain(t, readAsset(t, dir, world), `"X": 60`)
+	mustCall(t, s, "play", `{}`)
+	mustCall(t, s, "pause", `{}`)
+	ents := mustCall(t, s, "inspect_entities", `{"ids":["player"],"components":["Transform"]}`)
+	mustContain(t, mustJSONText(ents), `"X":60`)
+	mustCall(t, s, "stop", `{}`)
+
+	// A game.gs with an error keeps the old game.
+	game := filepath.Join(dir, "game.gs")
+	good, err := os.ReadFile(game)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid := mustCall(t, s, "game_status", `{}`)["pid"]
+	if err := os.WriteFile(game, []byte("package main\n\nfunc main() { nothing() }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, mustFail(t, s, "game_rebuild", `{}`), "nothing")
+	if st := mustCall(t, s, "game_status", `{}`); st["running"] != true || st["pid"] != pid {
+		t.Errorf("status after a failed rebuild = %v, want the game %v", st, pid)
+	}
+	if err := os.WriteFile(game, good, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if st := mustCall(t, s, "game_rebuild", `{}`); st["pid"] == pid || st["path"] != world+"#start" {
+		t.Errorf("game_rebuild = %v", st)
+	}
+	mustCall(t, s, "game_stop", `{}`)
+
+	if out := mustCall(t, s, "tool_open", `{"path":"global/sprites/player.png","headless":true}`); out["tool"] != "view" {
+		t.Errorf("tool_open = %v", out)
+	}
+	checkHeadlessShot(t, s, "tool_screenshot")
+	mustCall(t, s, "tool_close", `{}`)
 }
 
 // stateControl finds the control id in the groups of a tool_open or
@@ -186,7 +269,7 @@ func TestToolIntegration(t *testing.T) {
 		t.Errorf("tool_invoke fx.restart = %v", r)
 	}
 	mustContain(t, mustFail(t, s, "tool_invoke", `{"command":"no.such.command"}`), "unknown-command")
-	mustContain(t, mustFail(t, s, "tool_screenshot", `{}`), "without a window")
+	checkHeadlessShot(t, s, "tool_screenshot")
 
 	// The real editor prints nothing; the server notes what it started.
 	mustContain(t, mustJSONText(mustCall(t, s, "read_logs", `{}`)), "build/wpix-mcp/wpix-editor")

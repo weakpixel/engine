@@ -171,6 +171,24 @@ func RuntimePath(p Project) (string, error) {
 	return release.Ensure(v, release.RuntimeAsset())
 }
 
+// EditorPath returns the program of the native editor prog for the script
+// project p: built from the engine checkout that WPIX_ENGINE_DIR names, else
+// the verified download of the pinned engine release.
+func EditorPath(ctx context.Context, p Project, prog release.EditorProgram) (string, error) {
+	if dir := os.Getenv(release.EnvEngineDir); dir != "" {
+		return prog.FromSource(ctx, dir)
+	}
+	v := p.Engine()
+	if v == "" {
+		return "", errors.New(`.weakpixel.json has no "engine" key, so there is no release to download the editor from: add one such as "engine": "v0.1.0", or set ` + release.EnvEngineDir + ` to an engine checkout`)
+	}
+	path, err := prog.Ensure(v)
+	if errors.Is(err, release.ErrNoAsset) {
+		return "", fmt.Errorf(`%w: set "engine" in .weakpixel.json to a newer release`, err)
+	}
+	return path, err
+}
+
 // passThrough runs a program with the caller's standard streams in dir, with
 // env added to the environment, and
 // returns its exit code as a [cli.ExitError].

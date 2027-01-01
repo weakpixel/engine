@@ -158,6 +158,33 @@ func TestRunDownloadsRuntime(t *testing.T) {
 	}
 }
 
+// TestEditorPath: the native editors come from the pinned release, and a
+// release that is too old says so.
+func TestEditorPath(t *testing.T) {
+	srv := fakeRelease(t, "v1.2.3", map[string]string{release.LevelEditor.Asset(): "EDITOR"})
+	t.Setenv(release.EnvURL, srv.URL)
+	t.Setenv(release.EnvCache, t.TempDir())
+	t.Setenv(release.EnvEngineDir, "")
+	p, err := Find(scriptProject(t, "v1.2.3"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, err := EditorPath(context.Background(), p, release.LevelEditor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != "EDITOR" {
+		t.Errorf("%s holds %q, %v", path, data, err)
+	}
+	if _, err := EditorPath(context.Background(), p, release.ToolEditor); err == nil || !strings.Contains(err.Error(), "newer release") {
+		t.Errorf("a release without the editor: %v", err)
+	}
+	t.Setenv(release.EnvEngineDir, t.TempDir())
+	if _, err := EditorPath(context.Background(), p, release.ToolEditor); err == nil || !strings.Contains(err.Error(), "not an engine checkout") {
+		t.Errorf("a wrong checkout: %v", err)
+	}
+}
+
 // TestRunGoProject: go run reports a failing program as exit status 1, so only
 // "not zero" is passed on.
 func TestRunGoProject(t *testing.T) {
