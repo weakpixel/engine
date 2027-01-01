@@ -5,9 +5,9 @@ import (
 	"github.com/weakpixel/engine/gfx"
 )
 
-// OverlapOptions say what [Space.Overlaps] leaves out. The zero value leaves
+// OverlapOpts say what [Space.Overlaps] leaves out. The zero value leaves
 // out nothing.
-type OverlapOptions struct {
+type OverlapOpts struct {
 	// Except is one entity that does not count, such as the one that looks
 	// for room around itself.
 	Except ecs.Entity
@@ -25,7 +25,7 @@ type OverlapOptions struct {
 //
 // It stops at the first hit. The cost is that of the cells and colliders in r
 // up to there. It does not allocate once warm.
-func (s *Space) Overlaps(r gfx.Rect, categories Categories, opts OverlapOptions) bool {
+func (s *Space) Overlaps(r gfx.Rect, categories Categories, opts OverlapOpts) bool {
 	if r.Empty() {
 		return false
 	}

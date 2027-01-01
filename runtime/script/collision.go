@@ -84,14 +84,14 @@ func hitsNext(vm *goscript.VM, v goscript.Value, state *goscript.Value) (goscrip
 
 var rectRType = reflect.TypeFor[xmath.Rect]()
 
-// overlapOptions is collision.OverlapOptions in scripts.
-var overlapOptions = structTypeOf(reflect.TypeFor[collision.OverlapOptions](), "collision.OverlapOptions")
+// overlapOpts is collision.OverlapOpts in scripts.
+var overlapOpts = structTypeOf(reflect.TypeFor[collision.OverlapOpts](), "collision.OverlapOpts")
 
-// addCollision registers the types Hits and collision.OverlapOptions, and
+// addCollision registers the types Hits and collision.OverlapOpts, and
 // collision.QueryPoint, QueryRect, Overlaps and Contacts.
 func (rt *Runtime) addCollision(env *goscript.Env) {
 	env.Type(hitsType)
-	env.Type(overlapOptions.t)
+	env.Type(overlapOpts.t)
 	categories := func(c *goscript.Call, fn string, i int) (collision.Categories, error) {
 		n, err := c.Int(i)
 		if err != nil {
@@ -137,7 +137,7 @@ func (rt *Runtime) addCollision(env *goscript.Env) {
 	// Overlaps is registered here and not with +script:export, because its
 	// options may be left out.
 	env.TypedFunc("collision.Overlaps", goscript.Signature{
-		Params:   []goscript.ValueType{rectKind.typ, {Kind: goscript.KindInt}, goscript.HostValueType(overlapOptions.t)},
+		Params:   []goscript.ValueType{rectKind.typ, {Kind: goscript.KindInt}, goscript.HostValueType(overlapOpts.t)},
 		Results:  []goscript.ValueType{{Kind: goscript.KindBool}},
 		Variadic: true,
 	}, func(c *goscript.Call) error {
@@ -153,13 +153,13 @@ func (rt *Runtime) addCollision(env *goscript.Env) {
 		if err != nil {
 			return err
 		}
-		var opts collision.OverlapOptions
+		var opts collision.OverlapOpts
 		if len(c.Args()) == 3 {
-			p, _, err := overlapOptions.ptr(c.VM(), c.Arg(2))
+			p, _, err := overlapOpts.ptr(c.VM(), c.Arg(2))
 			if err != nil {
 				return fmt.Errorf("%s: argument 3: %w", fn, err)
 			}
-			opts = *(*collision.OverlapOptions)(p)
+			opts = *(*collision.OverlapOpts)(p)
 		}
 		c.Return(goscript.Bool(collision.SpaceOf(rt.world).Overlaps(area, m, opts)))
 		return nil

@@ -125,17 +125,17 @@ func TestCollisionOverlaps(t *testing.T) {
 	cw := newCollisionWorld(t)
 	collision.SpaceOf(cw.w).AddTiles(pillar{}, collision.TileOptions{Category: collision.Category(1)})
 	m := cw.load(t, `
-var onlyTiles = collision.OverlapOptions{SkipEntities: true}
+var onlyTiles = collision.OverlapOpts{SkipEntities: true}
 
 func tile() { return collision.Overlaps(rect.XYWH(60, 2, 8, 8), collision.Category("solid")) }
 func wall() { return collision.Overlaps(rect.XYWH(25, 2, 8, 8), collision.Category("solid")) }
 func free() { return collision.Overlaps(rect.XYWH(45, 2, 8, 8), collision.Category("solid")) }
 func except(e) {
 	area := rect.XYWH(25, 2, 8, 8)
-	return collision.Overlaps(area, collision.Category("solid"), collision.OverlapOptions{Except: e})
+	return collision.Overlaps(area, collision.Category("solid"), collision.OverlapOpts{Except: e})
 }
 func noTiles() {
-	return collision.Overlaps(rect.XYWH(60, 2, 8, 8), collision.Category("solid"), collision.OverlapOptions{SkipTiles: true})
+	return collision.Overlaps(rect.XYWH(60, 2, 8, 8), collision.Category("solid"), collision.OverlapOpts{SkipTiles: true})
 }
 func kept() { return collision.Overlaps(rect.XYWH(25, 2, 8, 8), collision.Category("solid"), onlyTiles) }
 func wrong(x) { return collision.Overlaps(rect.XYWH(0, 0, 8, 8), collision.Category("solid"), x) }
@@ -160,7 +160,7 @@ func tooMany(x) { return collision.Overlaps(rect.XYWH(0, 0, 8, 8), collision.Cat
 		}
 	}
 	for fn, want := range map[string]string{
-		"wrong":   "collision.Overlaps: argument 3: cannot use int as collision.OverlapOptions",
+		"wrong":   "collision.Overlaps: argument 3: cannot use int as collision.OverlapOpts",
 		"tooMany": "collision.Overlaps: want 2 or 3 arguments, got 4",
 	} {
 		args := []goscript.Value{goscript.Int(1)}
@@ -232,7 +232,7 @@ func TestAllocsCollisionAPI(t *testing.T) {
 	ecs.SetComp(cw.w, cw.hero, gfx.Animator{Speed: 1})
 	m := cw.load(t, `
 var area = rect.XYWH(0, 0, 20, 20)
-var options = collision.OverlapOptions{SkipEntities: true}
+var options = collision.OverlapOpts{SkipEntities: true}
 func tick(self) {
 	n := 0
 	_, p, _, ok := collision.Raycast(vec2(0, 5), vec2(100, 5), collision.Category("solid"))

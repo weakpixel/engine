@@ -165,7 +165,7 @@ space.RemoveTiles(walls) // its pairs end with an Exit on the next run
 for e := range space.QueryPoint(p, collision.AllCategories) { ... }
 for e := range space.QueryRect(r, Enemy) { ... }
 if hit, ok := space.Raycast(eye, target, Wall); ok { ... } // line of sight
-if !space.Overlaps(r, Wall, collision.OverlapOptions{Except: self}) { ... } // room to stand
+if !space.Overlaps(r, Wall, collision.OverlapOpts{Except: self}) { ... } // room to stand
 ```
 
 | Method | Returns |
@@ -179,7 +179,7 @@ if !space.Overlaps(r, Wall, collision.OverlapOptions{Except: self}) { ... } // r
 
 `Overlaps` and `Raycast` see tiles. The other queries yield entities, and a tile is none; which cells are in an area is a lookup of the grid (`CollisionGrid.SolidIn`).
 
-`OverlapOptions` say what `Overlaps` leaves out, and the zero value leaves out nothing: `Except` is one entity that does not count, such as the one that asks, `SkipTiles` counts only colliders and `SkipEntities` only tiles. `Overlaps` stops at the first hit, tests a partial cell by its shapes, and counts a one-way tile like any other.
+`OverlapOpts` say what `Overlaps` leaves out, and the zero value leaves out nothing: `Except` is one entity that does not count, such as the one that asks, `SkipTiles` counts only colliders and `SkipEntities` only tiles. `Overlaps` stops at the first hit, tests a partial cell by its shapes, and counts a one-way tile like any other.
 
 Custom shapes count by their bounds. `RayHit` has `Entity` (zero for a tile), `Tiles` and `Cell`, `Point`, `Normal` (of the face entered) and `Fraction` (0..1 along the segment). A ray that only grazes a shape (along an edge, through a corner) misses it; a ray along the line between two solid tiles is inside solid ground and hits them, also when the tiles belong to two grids (two rooms side by side, two categories of one layer); a ray that starts inside a shape hits it at `Fraction` 0 with a zero `Normal`. Queries may nest and do not allocate when ranged over directly.
 
