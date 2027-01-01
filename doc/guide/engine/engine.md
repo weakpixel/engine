@@ -190,14 +190,16 @@ One clock decides how fast everything that moves on its own advances. A tick is 
 
 ```go
 e.SetTimeScale(0.5) // slow motion
-e.SetTimeScale(0)   // hit-stop: back to 1 a few ticks later
+e.Freeze(50 * time.Millisecond) // hit-stop: time goes on by itself
 ```
 
 - `SetTimeScale(s)` sets the game's scale (default 1); it applies from the next `Update`. `TimeScale()` returns it. A negative scale panics with `game: negative time scale`.
-- The effective scale is the game's scale, times 0 while a scene with `SceneOptions.PauseTime` is on the stack, times the tool clock (`ToolTime()`, [dev-tools.md](dev-tools.md#the-tool-hook)). Pushing and popping a `PauseTime` scene, or a tool pause, never changes the game's own scale.
-- `Time()` returns the clock of the last tick, also the `*gfx.Time` world resource: `Delta` (scaled), `Unscaled` (the fixed tick), `Scale` (effective), `Elapsed` (sum of `Delta`, the shader `Time`) and `UnscaledElapsed`. Systems only read it. Count a hit-stop in ticks or with `UnscaledElapsed`: game systems keep running at scale 0, with a zero delta.
+- `Freeze(d)` stops time for `d`, rounded to whole ticks and at least one, then the game goes on at the scale it had. It starts with the next `Update`. During a freeze another one only counts if it lasts longer than the rest of the first; `Freeze(0)` does nothing and `EndFreeze()` ends it early. Ticks of a `PauseTime` scene or a tool pause do not count. A negative time panics with `game: negative freeze`.
+- The effective scale is the game's scale, times 0 during a freeze and while a scene with `SceneOptions.PauseTime` is on the stack, times the tool clock (`ToolTime()`, [dev-tools.md](dev-tools.md#the-tool-hook)). Pushing and popping a `PauseTime` scene, or a tool pause, never changes the game's own scale.
+- `Time()` returns the clock of the last tick, also the `*gfx.Time` world resource: `Delta` (scaled), `Unscaled` (the fixed tick), `Scale` (effective), `Elapsed` (sum of `Delta`, the shader `Time`) and `UnscaledElapsed`. Systems only read it. Game systems keep running at scale 0 and in a freeze, with a zero delta: do not divide by it, and count real time with `Unscaled`.
 - At scale 0 particles stay where they are and no emitter spawns; nothing bursts when time runs again.
 - Real time: room transition fades, music fades and streams, the startup screen and the input system do not slow down. Sounds play at normal pitch in slow motion.
+- Scripts have `time.Scale()`, `time.SetScale(s)`, `time.Freeze(seconds)` and `time.UnscaledDt()` ([namespaces](scripting.md#engine-namespaces)). The editor's Stop restores the scale from before Play.
 
 **Pausing time under a menu.** A scene with `PauseTime: true` stops the clock while it is on the stack. It and the scenes above it run on real time: their systems see the unscaled tick as `ctx.Time.Delta` (and `Dt`); scenes below it that keep updating (`UpdateBelow`) see 0. Two opt-outs keep the menu's own animations moving:
 

@@ -133,4 +133,4 @@ A host can change `post` of `game.json` without a new page, so the world, the ca
 ## Not built yet
 
 - Imports of script libraries in `game.gs`, setting system fields from `game.gs`, scene enter and exit hooks from scripts.
-- Script calls that change the post chain, groups, layers, the fade or the time scale at run time; `game.gs` sets only their start.
+- Script calls that change the post chain, groups, layers or the fade at run time; `game.gs` sets only their start.

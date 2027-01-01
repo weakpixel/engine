@@ -150,6 +150,15 @@ func init() {
 	})
 	god.RegisterFeature(god.Feature{
 		Group:    "",
+		Name:     "Remembered",
+		Label:    "Remembered by the room",
+		Category: "Rooms",
+		Components: []god.FeatureComponent{
+			{Component: "Remember"},
+		},
+	})
+	god.RegisterFeature(god.Feature{
+		Group:    "",
 		Name:     "RoomExit",
 		Label:    "Room exit",
 		Category: "Rooms",

@@ -93,14 +93,16 @@ Physics uses the [collision rule](collision.md#category-and-reactsto-who-reacts)
 
 | `Config` field | Default | |
 | --- | --- | --- |
-| `Gravity` | zero | world gravity in world units per second squared: `(0, 980)` for a platformer, zero for top-down. `System.SetGravity` changes it at run time |
+| `Gravity` | zero | world gravity in world units per second squared: `(0, 980)` for a platformer, zero for top-down. `System.SetGravity` changes it at run time, `physics.SetGravity` in scripts |
 | `Substeps` | 1 | steps per tick. More keep fast bodies from passing through thin colliders, at the cost of one collision detection each |
 | `Iterations` | 4 | resolver passes per substep |
 | `DefaultMaterial` | `{Bounce: 0, Friction: 0.4}` | material of colliders without a `Material` |
 | `Collision` | zero | the `collision.Config` of the collision system physics creates |
 | `Resolver`, `PreSolve`, `PostSolve` | nil | [hooks](#customizing) |
 
-`System.Space()` and `System.Collision()` return the collision `Space` and `System`.
+`System.Space()` and `System.Collision()` return the collision `Space` and `System`. `physics.Of(w)` finds the World's `System` again, or returns nil when it has none.
+
+A fall that a script or a system moves by hand should read `System.Gravity()` (`physics.Gravity()` in scripts) instead of repeating the number. Gravity is one value for the whole game: a change stays through room and world changes, and the editor's Stop takes it back.
 
 ### What a tick does
 
@@ -131,7 +133,7 @@ A dynamic body standing on a kinematic body is carried: it moves by the platform
 
 ### Events
 
-The tick's `collision.Enter`, `Exit` and `Stay` events are sent once per tick, whatever the substep count. Physics also sends `physics.Impact` when a solid contact starts (not for sensors): once per detecting side and pair, and once per (body, tile grid), like `Enter`.
+The tick's `collision.Enter`, `Exit` and `Stay` events are sent once per tick, whatever the substep count. Physics also sends `physics.Impact` when a solid contact starts (not for sensors): once per detecting entity and pair, and once per (body, tile grid), like `Enter`, but for each side of the body: a body that slides down a wall sends another one when it lands, also when the wall and the floor are one tile layer.
 
 ```go
 type Impact struct {
@@ -142,7 +144,20 @@ type Impact struct {
 }
 ```
 
-Scale landing dust or hit sounds with `Speed`.
+Scale landing dust or hit sounds with `Speed`. `Normal` tells the side: a landing has a `Normal.Y` below -0.7. A behavior gets all of it in [`Impact(self, other, speed, normal)`](scripting.md#behaviors):
+
+```go
+package behavior
+
+func Impact(self, other, speed, normal) {
+	if normal.Y < -0.7 && speed > 500 {
+		camera.AddTrauma(0.4)
+		time.Freeze(0.05)
+	}
+}
+```
+
+Only bodies send an `Impact`. An entity that moves with [`MoveAndSlide`](#moveandslide) has no body: its code holds the speed, so it reads it there before it sets it to zero.
 
 ## KinematicTarget: tweened platforms
 

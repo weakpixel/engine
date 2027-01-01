@@ -22,3 +22,11 @@ type Traveler struct {
 	// +game:component
 	Traveler *room.Traveler
 }
+
+// Remembered keeps the object's state while its room is unloaded: a collected
+// coin stays gone, an opened chest stays open.
+// +game:feature:label="Remembered by the room",category=Rooms
+type Remembered struct {
+	// +game:component
+	Remember *room.Remember
+}

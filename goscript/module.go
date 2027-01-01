@@ -129,6 +129,20 @@ func (f *Func) Name() string {
 	return f.proto.name
 }
 
+// NumParams returns how many parameters the script function f declares, a
+// variadic one included, so a host can offer more arguments than a script
+// has to take. It is 0 for a host function.
+func (f *Func) NumParams() int {
+	if f.native != nil {
+		return 0
+	}
+	return f.proto.params
+}
+
+// Variadic reports whether the last parameter of the script function f
+// takes any number of arguments.
+func (f *Func) Variadic() bool { return f.native == nil && f.proto.variadic }
+
 // Value returns f as a Value, to pass a function to a script.
 func (f *Func) Value() Value {
 	if f == nil {

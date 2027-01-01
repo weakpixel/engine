@@ -23,6 +23,7 @@ The recipes are written in Go; the components and files in them work the same in
 | Give each world its own hero | [A hero for each world](../recipes/hero-per-world.md) | [The world script](../engine/worlds.md#the-world-script) |
 | Scroll from room to room | [Walk from room to room](../recipes/walk-between-rooms.md) | [Open borders](../engine/rooms.md#open-borders) |
 | React to the kind of tile | [Slow down on mud](../recipes/tile-properties.md) | [Tile properties](../engine/tiled.md#tile-properties) |
+| Keep a chest open, a coin collected | [Rooms that remember](../engine/rooms.md#rooms-that-remember) | [Rooms and transitions](../engine/rooms.md) |
 | Give a room extra data | [Custom properties](../engine/worlds.md#custom-properties) | [Worlds and rooms](../engine/worlds.md) |
 
 ## Characters and objects
@@ -97,7 +98,7 @@ Most effects in a game are two or three features joined by a component or an eve
 | A coin that sparkles and rings when taken | A [collision](../engine/collision.md) `Enter` with `sound.Play`, `particles.Play`, `world.Despawn` in a [behavior](../engine/scripting.md#behaviors) |
 | An enemy that can be hit only during some frames | [Boxes per frame](../engine/animation.md#boxes-per-frame) of an animation, read by your own check |
 | A platform that carries the hero | A [tween](../engine/tweens.md#tween-motion) that moves a [kinematic body](../engine/physics.md#moving-platforms) |
-| Slow motion on a hit (Go only) | [Time scale](../engine/engine.md#time), with [unscaled](../engine/tweens.md#options) tweens for the interface |
+| Slow motion or a short freeze on a hit | `time.SetScale` and `time.Freeze` ([time](../engine/engine.md#time)), with [unscaled](../engine/tweens.md#options) tweens for the interface |
 | A dark cave with a lamp | A [layer effect](../engine/worlds.md#layers) or a [light map](../engine/post-processing.md#light-maps), and a light sprite attached with [`Parent`](../engine/hierarchy.md) |
 | A talking character that stops the game | [Dialogue boxes](../engine/speech.md#dialogue-boxes) in a [scene](../engine/engine.md#scenes) |
 | Different music in each area | The room hooks [`OnEnter`](../engine/script-games.md#rooms-and-speech) and `sound.PlayMusic` |

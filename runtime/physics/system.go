@@ -108,15 +108,19 @@ type rider struct {
 // body its Velocity is relative to.
 type ride struct{ ground, carrier ecs.Entity }
 
-// impactKey is one detecting side of a solid pair, for Impact.
+// impactKey is one detecting side of a solid pair and the side of self that
+// is hit, for Impact. Without the side, a body touching a wall would land
+// unnoticed on the floor of the same tile grid.
 type impactKey struct {
 	self, other ecs.Entity
 	tiles       collision.TileGrid
+	side        side
 }
 
 // NewSystem creates w's collision.System with cfg.Collision and returns the
 // physics system that drives it. Use it instead of collision.NewSystem, not
-// with it. With game.Engine, add it to a stage with game.Wrap.
+// with it. With game.Engine, add it to a stage with game.Wrap. [Of] finds it
+// again from w.
 //
 // Panics with "collision: Space already has a system" when w already has a
 // collision or physics system, and "physics: negative Substeps" or
@@ -164,8 +168,13 @@ func NewSystem(w *ecs.World, cfg Config) *System {
 		s.resolver = impulseResolver{}
 	}
 	s.solve.sys = s
+	ecs.SetResource(w, s)
 	return s
 }
+
+// Of returns w's physics system, or nil when w has none (also when it only
+// has a collision.System).
+func Of(w *ecs.World) *System { return ecs.GetResourceOrNil[System](w) }
 
 // Space returns the World's collision Space.
 func (s *System) Space() *collision.Space { return s.space }

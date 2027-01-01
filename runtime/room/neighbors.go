@@ -54,6 +54,11 @@ type loadedRoom struct {
 	id   string
 	// live is set once the room has spawned and OnLoad ran.
 	live bool
+	// watched are the objects the room has to remember, set with live.
+	watched []watched
+	// forget is set when the state of the room is not to be saved
+	// ([Rooms.Forget]).
+	forget bool
 }
 
 // Loaded returns the rooms the director has loaded and that have spawned,
@@ -136,7 +141,7 @@ func (r *Rooms) adopt(l *game.Room) {
 	if s.loaded[i].live {
 		return
 	}
-	s.loaded[i].live = true
+	s.loaded[i].live, s.loaded[i].watched = true, r.watch(l)
 	if s.roomOf == nil {
 		s.roomOf = map[ecs.Entity]*game.Room{}
 	}
@@ -168,6 +173,7 @@ func (r *Rooms) unload(l *game.Room) {
 	if r.cfg.OnUnload != nil {
 		r.cfg.OnUnload(l)
 	}
+	r.save(l)
 	for _, o := range l.Objects() {
 		delete(r.scroll.roomOf, o.Entity)
 	}

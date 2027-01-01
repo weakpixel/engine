@@ -42,6 +42,13 @@ What needs the runtime's own state is hand-written in package `script`: room han
 - **Move options live on the entity.**
   `MoveAndSlide` options would be a struct argument, which allocates per call, and the pixel remainder needs a home between calls anyway.
   `physics.Mover` holds both; `physics.MoveAndSlideMover` reads it, and the editor's Mover feature authors it.
+- **Gravity and time are functions, not resources.**
+  The values belong to the physics system and the engine, which check them, so `physics.SetGravity` and `time.SetScale` are calls like those of `camera`.
+  `physics.NewSystem` puts the system into the World as a resource (`physics.Of`), so the exports and the editor find it.
+- **A freeze ends by itself.**
+  `time.Freeze` counts down in the engine, because the entity that would set the scale back can be deleted during the freeze.
+- **`Impact` takes as many arguments as the script declares.**
+  The runner passes the speed and the normal only to a function with parameters for them (`Func.NumParams`), so scripts that only need `self` and `other` stay short.
 - **Speech events reach behaviors.**
   A behavior gets `Speech(self, kind, line)` for the events of its entity, read like the collision events, with the kinds as constants `speech.Started` to `speech.DialogueFinished`.
 - **Debug drawing is immediate.**
@@ -124,4 +131,4 @@ The rule covers every engine namespace and the `engine` namespace of `game.gs`.
 ## Not built yet
 
 - A general event API for scripts (a game's own events).
-- Debug text, physics impulses, tile queries by cell, time scale from scripts.
+- Debug text, physics impulses, tile queries by cell.
