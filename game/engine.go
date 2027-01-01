@@ -171,6 +171,8 @@ type Engine struct {
 	clock gfx.Time
 	// timeScale is the game's own scale (SetTimeScale).
 	timeScale float32
+	// freezeTicks is how many ticks of a Freeze are left.
+	freezeTicks int
 	// window is cfg.Window, or the default for the engine (Window).
 	window Window
 	// toolTime is the tool's input to the clock (ToolTime).

@@ -33,8 +33,9 @@ import (
 //
 // and before those, for the tick's collision events whose Self is such an
 // entity, Enter(self, other), Stay(self, other) and Exit(self, other)
-// (collision.Enter, Stay, Exit) and Impact(self, other) (physics.Impact),
-// and for the speech events of such an entity (a line it says, a dialogue
+// (collision.Enter, Stay, Exit) and Impact(self, other, speed, normal)
+// (physics.Impact; a script may leave out the last parameters), with other
+// nil for a tile grid, and for the speech events of such an entity (a line it says, a dialogue
 // box it is) Speech(self, kind, line) with the speech.EventKind and the
 // line number of speech.Event. When the room director leaves or enters a
 // room, RoomLeave(self, to) and RoomEnter(self, from) run, with the id of
@@ -67,9 +68,10 @@ func (rt *Runtime) addHooks(env *goscript.Env) {
 	env.Hook("behavior", "Spawn", entity)
 	env.Hook("behavior", "Update", entity, goscript.ValueType{Kind: goscript.KindFloat})
 	env.Hook("behavior", "Despawn", entity)
-	for _, event := range []string{"Enter", "Stay", "Exit", "Impact"} {
+	for _, event := range []string{"Enter", "Stay", "Exit"} {
 		env.Hook("behavior", event, entity, entity)
 	}
+	env.Hook("behavior", "Impact", entity, entity, goscript.ValueType{Kind: goscript.KindFloat}, goscript.HostValueType(Vec2Type))
 	id := goscript.ValueType{Kind: goscript.KindString}
 	env.Hook("behavior", "RoomEnter", entity, id)
 	env.Hook("behavior", "RoomLeave", entity, id)
@@ -96,7 +98,7 @@ type behaviorRunner struct {
 	// (room.Rooms.LastEntered).
 	entries uint64
 
-	args [3]goscript.Value
+	args [4]goscript.Value
 }
 
 // instance is the runner's state for one entity.
@@ -188,7 +190,7 @@ func (r *behaviorRunner) events(ctx *game.Context) {
 		r.handlePair(ctx, ev.Self, ev.Other, func(s *behaviorScript) *goscript.Func { return s.exit })
 	}
 	for ev := range r.impact.Read() {
-		r.handlePair(ctx, ev.Self, ev.Other, func(s *behaviorScript) *goscript.Func { return s.impact })
+		r.handleImpact(ctx, &ev)
 	}
 	for ev := range r.speech.Read() {
 		r.args[1] = goscript.Int(int64(ev.Kind))
@@ -216,22 +218,34 @@ func (r *behaviorRunner) dropEvents() {
 // handlePair calls a handler of two entities, Enter(self, other) and the
 // like.
 func (r *behaviorRunner) handlePair(ctx *game.Context, self, other ecs.Entity, pick func(*behaviorScript) *goscript.Func) {
-	r.args[1] = entityValue(r.rt.entityType, other)
+	r.args[1] = r.rt.EntityValue(other) // nil for a tile grid
 	r.handle(ctx, self, pick, 2)
+}
+
+// handleImpact calls Impact(self, other, speed, normal), with as many of
+// the arguments as the script's function takes.
+func (r *behaviorRunner) handleImpact(ctx *game.Context, ev *physics.Impact) {
+	inst := r.target(ctx, ev.Self)
+	if inst == nil || inst.script.impact == nil {
+		return
+	}
+	f := inst.script.impact
+	n := len(r.args)
+	if !f.Variadic() {
+		n = min(n, f.NumParams())
+	}
+	r.args[0] = entityValue(r.rt.entityType, ev.Self)
+	r.args[1] = r.rt.EntityValue(ev.Other)
+	r.args[2] = goscript.Float(float64(ev.Speed))
+	r.args[3] = Vec2Value(ev.Normal)
+	r.rt.callBehavior(ctx, inst, f, r.args[:n])
 }
 
 // handle calls the handler pick selects on self's script, if self is a
 // behavior entity of the runner's scene, with self and the n-1 arguments
 // the caller put in r.args[1:n].
 func (r *behaviorRunner) handle(ctx *game.Context, self ecs.Entity, pick func(*behaviorScript) *goscript.Func, n int) {
-	if !r.rt.world.IsAlive(self) || ctx.Engine.SceneOf(self) != ctx.Scene {
-		return
-	}
-	b := ecs.GetCompOrNil[Behavior](r.rt.world, self)
-	if b == nil {
-		return
-	}
-	inst := r.instanceOf(ctx, self, b)
+	inst := r.target(ctx, self)
 	if inst == nil {
 		return
 	}
@@ -241,6 +255,20 @@ func (r *behaviorRunner) handle(ctx *game.Context, self ecs.Entity, pick func(*b
 	}
 	r.args[0] = entityValue(r.rt.entityType, self)
 	r.rt.callBehavior(ctx, inst, f, r.args[:n])
+}
+
+// target returns the instance of self that an event goes to, or nil when
+// self is not a behavior entity of the runner's scene or its script is not
+// compiled.
+func (r *behaviorRunner) target(ctx *game.Context, self ecs.Entity) *instance {
+	if !r.rt.world.IsAlive(self) || ctx.Engine.SceneOf(self) != ctx.Scene {
+		return nil
+	}
+	b := ecs.GetCompOrNil[Behavior](r.rt.world, self)
+	if b == nil {
+		return nil
+	}
+	return r.instanceOf(ctx, self, b)
 }
 
 // instanceOf returns the entity's instance, ready to call: made (with

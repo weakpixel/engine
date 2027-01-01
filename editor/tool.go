@@ -182,6 +182,7 @@ func (s *Session) Play() {
 	if s.scripts != nil {
 		s.playResources = s.scripts.ResourceValues()
 	}
+	s.playClock = clockOf(s.e)
 	if s.cfg.Stage == nil {
 		s.editCamera = *s.e.Camera()
 		if s.editCamSet {
@@ -209,8 +210,8 @@ func (s *Session) Play() {
 // created during Play are deleted, the document's
 // objects are restored from the document (every component, and objects the
 // game deleted come back), the selection is kept by id, every tween is
-// cleared, the resources of script libraries get their values from before
-// Play, Config.OnReset is called and the editor camera returns (a
+// cleared, the resources of script libraries, the time scale and the
+// gravity get their values from before Play, a freeze ends, Config.OnReset is called and the editor camera returns (a
 // [Stage] kept it). It emits [Mode]. Stopping in edit mode is a no-op.
 func (s *Session) Stop() {
 	if !s.play {
@@ -267,6 +268,7 @@ func (s *Session) Stop() {
 	if s.scripts != nil {
 		s.scripts.SetResourceValues(s.playResources)
 	}
+	s.playClock.restore(s.e)
 	if s.cfg.OnReset != nil {
 		s.cfg.OnReset(s.e)
 	}

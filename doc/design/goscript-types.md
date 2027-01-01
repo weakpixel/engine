@@ -44,7 +44,7 @@ func Update(self, dt) {
   All of it is optional: a member without a type is any.
 - **The engine declares** the types of component and resource fields (from reflect: ints, floats, bools, strings, `Vec2`, `Color`, `Rect` and nested structs), the entity's component fields, `ScriptData` as dict, the world's and a query's methods, `for e := range query` as Entity, `vec2` and `rgba`, and the exported Go functions (the `+script:export` glue writes `bind.Type`s for each parameter and result).
   Entity fields inside components, asset handles (which also take keys) and optional fields stay any.
-  Behavior hooks are typed: `Spawn(self)`, `Update(self, dt)` with `dt` a float, `Despawn(self)`, `Enter`, `Stay`, `Exit` and `Impact(self, other)`, `Speech(self, kind, line)`.
+  Behavior hooks are typed: `Spawn(self)`, `Update(self, dt)` with `dt` a float, `Despawn(self)`, `Enter`, `Stay` and `Exit(self, other)`, `Impact(self, other, speed, normal)`, `Speech(self, kind, line)`.
   A hook parameter written with another type is a compile error.
 - **Value types start at zero.**
   A host type with `ZeroValue` starts a declared var at its zero, as in Go, because `var v Vec2; v.X` would otherwise compile and then fail on nil.
