@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -135,6 +136,88 @@ func TestShot(t *testing.T) {
 	t.Run("too slow", func(t *testing.T) {
 		code, text := run(t, nil, "--shot", filepath.Join(out, "x.png"), "--shot-at", "9000", "--timeout", "1s", copyGame(t))
 		if code != 1 || !strings.Contains(text, "tick 9000 did not come within 1s") {
+			t.Errorf("exit code %d:\n%s", code, text)
+		}
+	})
+	// script writes the script from outside and returns its flags, with the
+	// pictures in the folder name of out.
+	script := func(t *testing.T, name, text string) []string {
+		t.Helper()
+		file := filepath.Join(t.TempDir(), "auto.gs")
+		if err := os.WriteFile(file, []byte("package main\n\n"+text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return append(slices.Clone(start), "--script", file, "--shots", filepath.Join(out, name))
+	}
+	t.Run("script from outside", func(t *testing.T) {
+		const text = `func Update(dt) {
+	for e := range world.Query(comp.Transform) {
+		if e.Transform.Pos.X > 9.5 && e.Transform.Pos.X < 10.5 {
+			auto.Shot("ten")
+		}
+		if e.Transform.Pos.X > 19.5 {
+			auto.Shot("ten")
+			auto.Shot("twenty")
+			auto.Exit()
+		}
+	}
+}
+
+func Close() { print("closed") }
+`
+		code, printed := run(t, nil, append(script(t, "s", text), mover)...)
+		if code != 0 || strings.Count(printed, "closed") != 1 {
+			t.Fatalf("exit code %d:\n%s", code, printed)
+		}
+		// The script saw the mover at 10 in one of these ticks: the picture is
+		// of that tick, not of one before or after.
+		args := append(slices.Clone(start), "--shot", filepath.Join(out, "t.png"), "--shot-at", "8,9,10,11,12", mover)
+		if code, text := run(t, nil, args...); code != 0 {
+			t.Fatalf("exit code %d:\n%s", code, text)
+		}
+		var same []string
+		for _, tick := range []string{"8", "9", "10", "11", "12"} {
+			if bytes.Equal(read(t, "s/ten.png"), read(t, "t-"+tick+".png")) {
+				same = append(same, tick)
+			}
+		}
+		if len(same) != 1 {
+			t.Errorf("the picture is equal to those of the ticks %v, want one", same)
+		}
+		if bytes.Equal(read(t, "s/ten.png"), read(t, "s/twenty.png")) {
+			t.Error("the two pictures are equal")
+		}
+	})
+	t.Run("the script of the guide", func(t *testing.T) {
+		page, err := os.ReadFile("../../doc/guide/engine/script-from-outside.md")
+		if err != nil {
+			t.Fatal(err)
+		}
+		shown := regexp.MustCompile("(?s)```go\npackage main\n(.*?)```").FindSubmatch(page)
+		if shown == nil {
+			t.Fatal("the page shows no script")
+		}
+		dir := t.TempDir()
+		err = errors.Join(os.CopyFS(dir, os.DirFS("../../doc/guide/start/first-game")), os.MkdirAll(filepath.Join(dir, "assets/global/sprites"), 0o755))
+		if err := errors.Join(err, writeBox(filepath.Join(dir, "assets/global/sprites/player.png"))); err != nil {
+			t.Fatal(err)
+		}
+		args := script(t, "guide", string(shown[1]))[len(start):]
+		if code, text := run(t, nil, append(args, dir)...); code != 0 {
+			t.Fatalf("exit code %d:\n%s", code, text)
+		}
+		read(t, "guide/end.png")
+	})
+	t.Run("script that fails", func(t *testing.T) {
+		code, text := run(t, nil, append(script(t, "f", "func Update(dt) { auto.Shot(\"last\"); auto.Fail(\"no boss\") }\n"), mover)...)
+		if code != 1 || !strings.Contains(text, "no boss") {
+			t.Errorf("exit code %d:\n%s", code, text)
+		}
+		read(t, "f/last.png")
+	})
+	t.Run("script that never ends", func(t *testing.T) {
+		code, text := run(t, nil, append(script(t, "n", "func Update(dt) {}\n"), "--timeout", "1s", mover)...)
+		if code != 1 || !strings.Contains(text, "did not end the game within 1s") {
 			t.Errorf("exit code %d:\n%s", code, text)
 		}
 	})

@@ -45,7 +45,7 @@ func TestRunShotErrors(t *testing.T) {
 	}{
 		{"old script game", Options{Dir: script, Shot: shot}, "a release after " + lastWithoutShots},
 		{"old Go game", Options{Dir: oldGo, Shot: shot}, "in go.mod to a release after " + lastWithoutShots},
-		{"web", Options{Dir: script, Web: true, Shot: shot}, "--shot does not work with --web"},
+		{"web", Options{Dir: script, Web: true, Shot: shot}, "do not work with --web"},
 		{"bad flag", Options{Dir: script, Shot: shotenv.Flags{File: "a.gif"}}, "not a .png file"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

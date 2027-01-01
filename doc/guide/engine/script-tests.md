@@ -185,7 +185,7 @@ Checks. All but `t.Error` and `t.Log` end the test when they fail:
 - **Do not run ticks inside `for e := range world.Query(...)`.** Collect the objects in a list first, then loop over the list.
 - **Players never get the tests.** The folder `tests/` and all files `*_test.gs` are [left out](asset-library.md#ignoring-files) of every export. A game file cannot use something in `tests/`.
 - **A test file cannot declare components or resources.** Put a library for tests in `assets/tests/lib/<name>/`.
-- **Pictures are not compared.** A test run reads only the size of a picture, so it starts fast, and damaged pixels are not noticed. Check positions, components and rooms; look at the game for the rest.
+- **Pictures are not compared.** A test run reads only the size of a picture, so it starts fast, and damaged pixels are not noticed. Check positions, components and rooms; look at the game for the rest, or take pictures with a [script from outside](script-from-outside.md).
 
 ## Run the tests on GitHub
 

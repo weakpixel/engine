@@ -179,6 +179,8 @@ Linux draws only with a display. On a machine without one, such as a CI runner, 
           path: build/*.png
 ```
 
+To take the picture when the game reaches a state, and not at a tick you have to guess, use a [script from outside](script-from-outside.md).
+
 A Go game gets the flags of `wpix run` as the variables below, so its `main` needs no change, as long as it ends with an exit code when `ebiten.RunGame` returns an error.
 In a browser, take the picture with the tool that drives it, as in [web.md](web.md#pictures-of-a-page).
 
@@ -196,7 +198,8 @@ Without code changes:
 | `WPIX_SCREENSHOT_FILE` | The file of the `WPIX_SCREENSHOT_AT` captures (tick 1 without it), with the tick in the name when there are several. |
 | `WPIX_SCREENSHOT_MAX` | Their `MaxSize`. |
 | `WPIX_SCREENSHOT_QUIT` | `1`: quit after the last `WPIX_SCREENSHOT_AT` capture was written. `Update`, and so `ebiten.RunGame`, returns an error when one failed or did not come. |
-| `WPIX_TIMEOUT` | With `WPIX_SCREENSHOT_QUIT`, the longest time until then, such as `60s`. |
+| `WPIX_SCRIPT` | The path of a [script from outside](script-from-outside.md), which ends the game. Its pictures go to `WPIX_SCREENSHOT_DIR`. |
+| `WPIX_TIMEOUT` | With `WPIX_SCREENSHOT_QUIT` or `WPIX_SCRIPT`, the longest time until then, such as `60s`. |
 | `WPIX_HIDDEN` | `1`: the hidden run described above, with or without captures. `game.IsHidden()` reports it. |
 
 A bad value is logged and ignored. They work for every program built on `game.Engine`, the `wpix-editor` tools included.

@@ -241,3 +241,11 @@ func TestShrinkShot(t *testing.T) {
 		t.Errorf("average = %v", pix)
 	}
 }
+
+func TestScriptWithoutScripts(t *testing.T) {
+	_, env, _ := parseShotEnv(ScreenshotConfig{}, envOf(map[string]string{shotenv.Script: "a.gs"}))
+	e := &Engine{}
+	if _, err := env.update(e); err == nil || !strings.Contains(err.Error(), "runs no scripts") {
+		t.Errorf("update = %v", err)
+	}
+}

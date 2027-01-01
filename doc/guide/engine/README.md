@@ -79,6 +79,7 @@ A script game describes the same engine in [`game.gs`](script-games.md).
 
 | Page | Read it to learn |
 | --- | --- |
+| [script-from-outside.md](script-from-outside.md) | A goscript file that joins one start of the game from outside: takes pictures when a state is reached, then ends the game; `wpix run --script` |
 | [dev-tools.md](dev-tools.md) | Development features of `game.Engine`: the startup screen, the frame log, the timing page, screenshots, the `Tool` hook the editor uses |
 | [editor.md](editor.md) | `editor`: the level editor core (a `game.Tool`): applying a world document by id, picking and dragging, Play/Stop, the protocol bridge, making a game editable, `wpix-editor` |
 | [web.md](web.md) | Running a game in the browser: building to wasm, the web shell, assets over HTTP, browser differences |

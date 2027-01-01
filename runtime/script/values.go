@@ -40,6 +40,26 @@ func AsVec2(v goscript.Value) (xmath.Vec2, bool) {
 	return xmath.Vec2{X: math.Float32frombits(uint32(bits)), Y: math.Float32frombits(uint32(bits >> 32))}, ok
 }
 
+// AsControl returns what v means as the value of an input action that is held
+// from code: true or false, a number, or a Vec2 for a stick, each from -1 to 1.
+func AsControl(v goscript.Value) (x, y float32, err error) {
+	if b, ok := v.AsBool(); ok {
+		if b {
+			x = 1
+		}
+	} else if n, ok := v.Number(); ok {
+		x = float32(n)
+	} else if d, ok := AsVec2(v); ok {
+		x, y = d.X, d.Y
+	} else {
+		return 0, 0, fmt.Errorf("the value is %s, not true, false, a number or a Vec2", v)
+	}
+	if !(x >= -1 && x <= 1 && y >= -1 && y <= 1) { // also for NaN
+		return 0, 0, fmt.Errorf("the value %s is not in -1 to 1", v)
+	}
+	return x, y, nil
+}
+
 // ColorValue returns c as a script value.
 func ColorValue(c gfx.Color) goscript.Value { return ColorType.Make(uint64(c)) }
 

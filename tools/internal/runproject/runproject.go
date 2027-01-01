@@ -108,8 +108,8 @@ func Run(ctx context.Context, o Options) error {
 		return cli.Usagef("%v", err)
 	}
 	switch {
-	case o.Shot.File != "" && o.Web:
-		return cli.Usagef("--shot does not work with --web: a browser tool such as Playwright takes pictures of a page")
+	case o.Shot.Active() && o.Web:
+		return cli.Usagef("--shot and --script do not work with --web: a browser tool such as Playwright takes pictures of a page")
 	case start != nil && !p.IsScript:
 		return cli.Usagef("--world needs a script project: %s has a go.mod, and its own main opens the first room", p.Dir)
 	case start != nil && o.Web:
@@ -120,7 +120,7 @@ func Run(ctx context.Context, o Options) error {
 		return runWeb(ctx, p, o)
 	}
 	var env []string
-	if o.Shot.File != "" {
+	if o.Shot.Active() {
 		if env, err = o.shotEnv(p); err != nil {
 			return err
 		}
