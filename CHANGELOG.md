@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.7.1](https://github.com/weakpixel/engine/compare/v0.7.0...v0.7.1) (2027-01-01)
+
+
+### Features
+
+* **script:** write tests of a script game in goscript ([#199](https://github.com/weakpixel/engine/issues/199)) ([f03c11d](https://github.com/weakpixel/engine/commit/f03c11d31d0b23f076f9ca189e38c97ef3cdd451))
+* **wpix:** run the tests of a script game with wpix test ([#200](https://github.com/weakpixel/engine/issues/200)) ([6d5efcb](https://github.com/weakpixel/engine/commit/6d5efcb32445ea6a8dabc6ca3e8b70ee54a1b405))
+
+
+### Bug Fixes
+
+* **editor:** make edits in big rooms faster ([#197](https://github.com/weakpixel/engine/issues/197)) ([b5ea273](https://github.com/weakpixel/engine/commit/b5ea273479bdf10120e9df16bfb9f521c2c8131a))
+
 ## [0.7.0](https://github.com/weakpixel/engine/compare/v0.6.0...v0.7.0) (2026-12-31)
 
 
