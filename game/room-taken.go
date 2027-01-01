@@ -115,7 +115,8 @@ func (e *Engine) takeRecord(path string, rec takenRecord) {
 }
 
 // recordsToSpawn returns the records of rm that are not out, the indexes of
-// the others and their entities by id.
+// the others and their entities by id, the zero entity for an object the room
+// remembers as deleted.
 func (e *Engine) recordsToSpawn(rm *Room) (records []spawnedRecord, out map[int]bool, existing map[string]ecs.Entity) {
 	r := rm.world
 	if rm.opts.Fresh {
@@ -133,6 +134,13 @@ func (e *Engine) recordsToSpawn(rm *Room) (records []spawnedRecord, out map[int]
 		if j := slices.IndexFunc(taken, func(t takenRecord) bool { return t.same(rec) }); j >= 0 {
 			for id, en := range taken[j].ids {
 				existing[id] = en
+			}
+			out[i] = true
+			continue
+		}
+		if gone := r.saved[rec.object.ID].Gone; rec.object.ID != "" && len(gone) > 0 {
+			for _, id := range gone {
+				existing[id] = ecs.Entity{}
 			}
 			out[i] = true
 			continue

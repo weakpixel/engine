@@ -2,6 +2,7 @@ package recipes_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
@@ -29,7 +30,6 @@ type Health struct{ HP int }
 // it reads this tick's events.
 type HitSystem struct {
 	enters *system.EventReader[collision.Enter]
-	stop   int // ticks of hit-stop left
 }
 
 func (s *HitSystem) Init(ctx *game.Context) {
@@ -37,14 +37,6 @@ func (s *HitSystem) Init(ctx *game.Context) {
 }
 
 func (s *HitSystem) Run(ctx *game.Context) {
-	// Game systems still run at time scale 0, with a zero delta, so the
-	// hit-stop counts ticks here.
-	if s.stop > 0 {
-		s.stop--
-		if s.stop == 0 {
-			ctx.Engine.SetTimeScale(1)
-		}
-	}
 	w := ctx.World
 	for ev := range s.enters.Read() {
 		if !w.IsAlive(ev.Other) {
@@ -59,9 +51,8 @@ func (s *HitSystem) Run(ctx *game.Context) {
 		// start color. Killing a running flash first keeps the start white.
 		tween.KillLens(ctx.Engine.Tweens(), ev.Self, tween.Tint)
 		tween.To(ctx.Engine.Tweens(), ev.Self, tween.Tint, gfx.RGBA(255, 60, 60, 255), 0.05).Repeat(5).Yoyo()
-		ctx.Engine.CameraRig().AddTrauma(0.4) // more for a bigger hit; trauma adds up to 1
-		ctx.Engine.SetTimeScale(0)
-		s.stop = 3
+		ctx.Engine.CameraRig().AddTrauma(0.4)    // more for a bigger hit; trauma adds up to 1
+		ctx.Engine.Freeze(50 * time.Millisecond) // three ticks
 	}
 }
 

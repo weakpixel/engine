@@ -79,5 +79,5 @@ The level editor's world stage is in [editor-world.md](editor-world.md).
 ## Not built yet
 
 - Writing a converted Tiled map to a world file; a native tileset format.
-- Saving room state, a crossfade between rooms. Scrolling and sliding between rooms is built ([scenes.md](scenes.md#rooms)); open borders between worlds or on single sides of a room are not.
+- A crossfade between rooms. Scrolling and sliding between rooms is built ([scenes.md](scenes.md#rooms)); open borders between worlds or on single sides of a room are not.
 - A per-room framing offset; MCP tools for the camera block; camera paths, and zones of another shape than a rectangle.

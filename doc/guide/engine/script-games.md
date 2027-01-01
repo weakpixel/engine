@@ -171,7 +171,7 @@ func Leave(from, to string) {
 | `KeepSimulating` | bool | Leaves `Simulate` running during transitions and slides |
 | `OnEnter` | `engine.Func` | Called as `f(from, to, spawn)` after each swap, before the travelers are placed |
 | `OnLeave` | `engine.Func` | Called as `f(from, to)` when the travelers leave a room |
-| `OnLoad`, `OnUnload` | `engine.Func` | Called as `f(id)` after a room has loaded and right before it unloads: the places to bring back and to save its state. With [open borders](rooms.md#open-borders) rooms load before the hero reaches them |
+| `OnLoad`, `OnUnload` | `engine.Func` | Called as `f(id)` after a room has loaded and right before it unloads: the places to bring back and to save state that the room does not [remember](rooms.md#rooms-that-remember) itself. With [open borders](rooms.md#open-borders) rooms load before the hero reaches them |
 
 `OnEnter` also runs, with an empty `spawn`, when the hero walks across an open border; nothing is placed then.
 A hook runs as a script call, with every host call of a system (`room.*`, `sound.*`, `camera.*`).
@@ -224,7 +224,7 @@ engine.Volume(engine.BusMusic, 0.7)
 | `engine.PostFade(color)` | The fade color the chain starts with; zero alpha is no fade |
 | `engine.CameraRig(engine.CameraConfig{...})` | The [follow camera](camera.md): `Mode` (`engine.FollowDefault`, `FollowSmooth`, `FollowDeadZone`, `FollowSpring`, `FollowLookAhead`), `SmoothTime`, `DeadZone` (half size), `DeadZoneOn`, `SpringFrequency`, `SpringDamping`, `LookAheadOn`, `LookAheadDistance`, `LookAheadTime`, `LookAheadMinSpeed`, `Bounds` (`rect(x, y, w, h)`), `TeleportDistance`, `Shake` (`engine.ShakeConfig{MaxOffset, MaxAngle, Frequency, Decay, Exponent, InBounds, Off}`); once |
 | `engine.Volume(bus, v)`, `engine.Master(v)` | Mixer volumes ([audio](audio.md)); `bus` is `engine.BusSFX`, `BusMusic`, `BusUI`, `BusVoice` or another bus up to 7 |
-| `engine.TimeScale(v)` | The game's time scale at the start |
+| `engine.TimeScale(v)` | The game's time scale at the start; scripts change it with `time.SetScale` |
 
 Times are in seconds, and `Params` is a list of up to four numbers (the shader's `Params` vec4; missing ones are 0).
 Targets are ints: `engine.TargetChain`, `TargetFrame`, `TargetPrevious`, the value of `engine.Group` or of `engine.PostTarget`.

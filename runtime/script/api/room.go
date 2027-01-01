@@ -134,6 +134,32 @@ func roomRestartWorld(ctx *game.Context, id, spawn string) (bool, error) {
 	return r.RestartWorld(id, spawn), nil
 }
 
+// roomForget makes every room forget what its objects with a Remember component
+// were like, for a new game. The rooms that are loaded do not save their state
+// until they load again.
+//
+// +script:export:ns=room,name=Forget
+func roomForget(ctx *game.Context) error {
+	r, err := rooms(ctx)
+	if err != nil {
+		return err
+	}
+	r.Forget()
+	return nil
+}
+
+// roomForgetRoom is Forget for the room id of the current world.
+//
+// +script:export:ns=room,name=ForgetRoom
+func roomForgetRoom(ctx *game.Context, id string) error {
+	r, err := rooms(ctx)
+	if err != nil {
+		return err
+	}
+	r.ForgetRoom(id)
+	return nil
+}
+
 // roomWorld returns the world key of the current room, "" before the first.
 //
 // +script:export:ns=room,name=World

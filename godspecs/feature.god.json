@@ -1848,6 +1848,27 @@
       }
     },
     {
+      "name": "Remember",
+      "doc": "Remember makes the room remember the object while the room is unloaded: an\nobject that was deleted stays away when the hero comes back, and a script\nkeeps the values of its parameters (its exported top-level vars), which its\nSpawn then sees. Without it an object is as in the world file each time its\nroom loads.\n\nThe object needs an id, and in a prefab Remember belongs on the root. What\ntravels with the hero is not remembered. [Rooms.Forget] and a restart of\nthe world bring everything back. See doc/guide/engine/rooms.md.",
+      "goType": "github.com/weakpixel/engine/runtime/room.Remember",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "Components": {
+            "type": "array",
+            "nullable": true,
+            "description": "Components names more components to keep as they are, by key, such as\n\"Transform\" for a crate that was pushed away. An entity field of one\nmust refer to an object of the same room.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "x-order": [
+          "Components"
+        ]
+      }
+    },
+    {
       "name": "RoomExit",
       "doc": "Exit is an area that sends the travelers to another room. The area is the\nrectangle from the entity's Transform.Pos (its top-left corner) with Size,\nas a gfx.DebugShape rect draws it; rotation and scale are ignored. The\ndirector gives every exit such a debug shape, so the debug overlay and the\neditor show the area.",
       "goType": "github.com/weakpixel/engine/runtime/room.Exit",
@@ -2655,6 +2676,18 @@
       "components": [
         {
           "component": "PlayerSlot"
+        }
+      ]
+    },
+    {
+      "name": "Remembered",
+      "label": "Remembered by the room",
+      "category": "Rooms",
+      "doc": "Remembered keeps the object's state while its room is unloaded: a collected\ncoin stays gone, an opened chest stays open.",
+      "goType": "github.com/weakpixel/engine/editor/feature.Remembered",
+      "components": [
+        {
+          "component": "Remember"
         }
       ]
     },

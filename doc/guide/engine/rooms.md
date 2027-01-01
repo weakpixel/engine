@@ -9,6 +9,7 @@ Rooms are opt-in: `game` never imports `room`, and a game that does not call `ro
 - [Going to a room from code](#going-to-a-room-from-code)
 - [What happens in a transition](#what-happens-in-a-transition)
 - [Open borders](#open-borders)
+- [Rooms that remember](#rooms-that-remember)
 - [Several worlds](#several-worlds)
 - [Custom transitions](#custom-transitions)
 - [Config](#config)
@@ -42,6 +43,7 @@ hero := ecs.NewEntity2(e.World(), gfx.Transform{}, room.Traveler{})
 | --- | --- | --- |
 | `RoomExit` | `Target`, `World`, `Spawn`, `Size`, `Trigger`, `Action`, `Transition` | An area that sends the travelers to the room `Target` (a room id; `""` is the current room), onto the spawn `Spawn`. `World` names [another world](#several-worlds) (`""`: the current one) |
 | `SpawnPoint` | `Name` | An arrival point at the entity's `Transform.Pos` |
+| `Remember` | `Components` | The room [remembers](#rooms-that-remember) the object while it is unloaded |
 | `RoomTraveler` | none | Triggers exits, is moved to the spawn and goes along to the next room of the world, with everything attached below it (`Parent`, such as the parts of its prefab) and the assets its components use. The hero is one |
 
 An exit is an object with a `Transform` and a `RoomExit`, a spawn point one with a `Transform` and a `SpawnPoint` (the Room exit and Spawn point presets). In a room of the world file:
@@ -122,7 +124,7 @@ Two rooms connect when both are open and share an edge of some length; a shared 
 | Enter | `OnEnter(ev)`, `Entered` event | Right after leave, with `Scrolled` set and `Spawn` empty. Nothing is covered or placed |
 | Unload | `OnUnload(room)` | The room is far away. Its objects are deleted right after |
 
-Rooms load fresh after an unload. Save a room's state in `OnUnload` and bring it back in `OnLoad`.
+A room loads as in its file after an unload, except for the objects it [remembers](#rooms-that-remember). `OnUnload` and `OnLoad` are the places to save and bring back anything else.
 
 **Camera.** The camera keeps its place at a border. It gets the new room's [camera settings](worlds.md#camera), or those of the [camera zone](camera.md#camera-zones) the hero is in, and its limits (`Rig.Reach`) extend through the open rooms beside the hero, at the hero's height or column, so the view runs across borders. Where the limits change, next to a higher or a shorter room, they move there within a moment, or as slowly as the `blend` of the settings says. A zoom mode such as `fit` fits the current room: give rooms of different sizes a `blend`, or use `fixed`. A room with the camera mode `static` shows itself alone. If `OnEnter` sets `CameraRig().Bounds`, those bounds hold and the view does not reach further.
 
@@ -150,6 +152,48 @@ Rooms load fresh after an unload. Save a room's state in `OnUnload` and bring it
 | `rooms.At(pos)` | The loaded room at a world position, or nil |
 | `rooms.Of(entity)` | The current room for a traveler and what is attached to it, the room an object was placed in, else the loaded room at the entity's position, or nil |
 | `rooms.Scrolled()` | Whether the hero came into the current room across a border |
+
+## Rooms that remember
+
+A room is unloaded when the hero is far away, and spawns again from the world file. Give an object the component `Remember` (the feature *Remembered by the room*) to keep what happened to it:
+
+- **An object that was deleted stays away.** A coin that was collected needs no code.
+- **A script keeps the values of its [parameters](scripting.md#parameters)**, its exported top-level vars. They are set before `Spawn` runs:
+
+```go
+// A chest that stays open.
+package behavior
+
+var Open = false
+
+func Spawn(self) {
+	if Open {
+		showOpen(self)
+	}
+}
+
+func Enter(self, other) {
+	if !Open && other.RoomTraveler != nil {
+		Open = true
+		showOpen(self)
+	}
+}
+
+func showOpen(self) { self.Sprite.Tint = rgba(255, 220, 120, 255) }
+```
+
+- **`Components`** lists more components to keep as they are, by key: `"Remember": {"Components": ["Transform"]}` for a crate that stays where it was pushed, or the component of a Go game that holds its state.
+
+The object needs an id, and in a prefab `Remember` belongs on the root. Everything else about the object is as in the file. In detail:
+
+- **How long.** Until the game closes, also while the hero is in another world. `RestartWorld` forgets the world. `rooms.Forget()` (`room.Forget()` in scripts) forgets everything, for a new game, and `ForgetRoom(id)` one room of the current world. The rooms that are loaded at that moment do not save their state until they load again.
+- **When.** The state is saved right after `OnUnload`, and when `GoTo` loads the current room again. It is back before `OnLoad`. Popping the scene of `Config.Scene` saves nothing.
+- **Not kept:** entity parameters (`Entity`), a script's lowercase vars and data bag, and asset parameters that did not come from a key. Travelers and what hangs on them are not remembered: they go along.
+- **References.** An entity field that names a deleted object is the zero entity. What was attached to it goes with it.
+- **Components.** A `Transform` is kept relative to the room, and the render layer of a drawn component stays that of the file. An entity field must refer to an object of the same room. What cannot be saved goes to `OnError`, and the rest is kept.
+- **Save files.** `rooms.Memory()` returns what the rooms remember as JSON, with the loaded rooms as they are now, and `rooms.SetMemory(data)` brings it back: call it before `Start` or `GoTo`.
+- **In the editor** each Play starts with rooms that remember nothing.
+- `Engine.LoadRoom` without the director remembers nothing.
 
 ## Several worlds
 
@@ -305,12 +349,13 @@ The built-ins are `"fade"` (`room.Fade(gfx.Black)`, the default) and `"cut"` (`r
 
 ## From scripts
 
-Scripts call the director through the `room` namespace: `room.GoTo`, `room.GoToWith`, `room.GoToWorld`, `room.RestartWorld`, `room.Room`, `room.World`, `room.Busy` and `room.JustEntered`, and reach its rooms with `room.Current`, `room.At`, `room.Of`, `room.Loaded` and `room.Scrolled` ([scripting](scripting.md#engine-namespaces)). A behavior hears of a change in `RoomEnter(self, from)` and `RoomLeave(self, to)` ([behaviors](scripting.md#behaviors)).
+Scripts call the director through the `room` namespace: `room.GoTo`, `room.GoToWith`, `room.GoToWorld`, `room.RestartWorld`, `room.Forget`, `room.ForgetRoom`, `room.Room`, `room.World`, `room.Busy` and `room.JustEntered`, and reach its rooms with `room.Current`, `room.At`, `room.Of`, `room.Loaded` and `room.Scrolled` ([scripting](scripting.md#engine-namespaces)). A behavior hears of a change in `RoomEnter(self, from)` and `RoomLeave(self, to)` ([behaviors](scripting.md#behaviors)).
 
 ## Not covered
 
 - A crossfade between the backgrounds of two connected rooms.
 - Loading the next room's assets while the screen covers.
 - Open borders between worlds, or on single sides of a room.
-- Saving room state (picked-up items) between visits: rooms load fresh. `OnUnload` is the place to save it yourself.
+- Remembering what scripts or code spawned, changed tiles, or an object that moved to another room.
+- Writing a save file from a script.
 - An editor gizmo for exit areas beyond the debug shape, and pickers for `Target` and `Spawn`.

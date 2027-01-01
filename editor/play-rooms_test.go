@@ -269,3 +269,36 @@ func layers(f *fixture) (n int) {
 	}
 	return n
 }
+
+// TestPlayForgetsWhatRoomsRemember: a coin taken in Play is gone for the rest
+// of it, and there again in the next one.
+func TestPlayForgetsWhatRoomsRemember(t *testing.T) {
+	coin := strings.Replace(worldObject("coin", "actors", 24, 8, 0), `"components":{`, `"components":{"Remember":{},`, 1)
+	f, d := playFixture(t, room.Config{}, heroObject(56, 16), coin)
+	has := func() bool { return objectOf(d, "coin") != (ecs.Entity{}) }
+	for i := range 2 {
+		f.s.Play()
+		f.updates(5)
+		if !has() {
+			t.Fatalf("Play %d: no coin", i)
+		}
+		f.e.World().DeleteEntity(objectOf(d, "coin"))
+		d.GoTo("start", "", room.With("cut"))
+		f.updates(8)
+		if d.Busy() || d.Room() != "start" || has() {
+			t.Fatalf("Play %d: busy %v in %q, coin %v", i, d.Busy(), d.Room(), has())
+		}
+		f.s.Stop()
+		f.settleRooms()
+	}
+}
+
+// objectOf returns the living object id of the director's current room.
+func objectOf(d *room.Rooms, id string) ecs.Entity {
+	for _, o := range d.Current().Objects() {
+		if o.ID == id && d.Of(o.Entity) != nil {
+			return o.Entity
+		}
+	}
+	return ecs.Entity{}
+}

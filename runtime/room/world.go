@@ -106,6 +106,14 @@ func (r *Rooms) leaveWorld(next *worldfile.File) bool {
 // first room of the new one.
 func (r *Rooms) changeWorld(next *game.Room) {
 	r.applyCommands()
+	if r.run.world == r.world {
+		// A restart: nothing of the world is kept, also not what its rooms
+		// would save when they unload below.
+		r.memory.forgetWorld(r.world)
+		for i := range r.scroll.loaded {
+			r.scroll.loaded[i].forget = true
+		}
+	}
 	old := slices.Clone(r.scroll.loaded)
 	for _, l := range old {
 		if l.live && !l.room.Unloaded() {

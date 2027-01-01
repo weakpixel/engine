@@ -20,14 +20,18 @@ Decisions:
   What must keep real time reads `gfx.Time.Unscaled` instead.
 - **The resource lives in `gfx`.**
   `anim`, `particles`, `tween` and `camera` cannot import `game`, and every one of them already imports `gfx`, the plain-data package.
-- **Three inputs, one product.**
-  The effective scale is the game's scale (`SetTimeScale`) times the pause factor (0 while a `PauseTime` scene is on the stack) times the tool's factor (`ToolTime`).
+- **Four inputs, one product.**
+  The effective scale is the game's scale (`SetTimeScale`) times 0 during a `Freeze`, times the pause factor (0 while a `PauseTime` scene is on the stack) times the tool's factor (`ToolTime`).
   No input overwrites another, so popping a pause scene or ending a tool pause restores the game's own scale without the game remembering it.
 - **The shader `Time` uniform is `Elapsed`**, the sum of the scaled deltas, interpolated between ticks by `alpha` times the last scaled tick.
   It stands still at scale 0 and slows in slow motion, and needs no special case for a stopped clock.
   `Engine.FrameChanged` counts shader items and post passes as changing only while the last tick's `Delta` was not zero.
 - **`Hold` is not time.**
-  `Engine.Hold` skips `StageSimulate` (game logic) and leaves the clock alone; a hit-stop is a time scale of 0, not a hold.
+  `Engine.Hold` skips `StageSimulate` (game logic) and leaves the clock alone; a hit-stop is a `Freeze`, not a hold.
+- **A freeze is a count of ticks in the engine.**
+  Whoever asked for it may be gone when it ends, so nobody has to set a scale back.
+  The ticks count only while the clock would run otherwise, so a pause menu does not use up the freeze.
+  Two freezes do not add up, because several hits in one tick would stop the game for long.
 
 ## Who reads which delta
 
@@ -67,6 +71,7 @@ A tween opts out with `Builder.Unscaled`, a flag on the tween, because tweens ar
 
 Editors and tools drive the same clock through `Engine.ToolTime` (scale, pause, single steps), so there is one mechanism for "stop everything that moves" instead of a frozen flag per system.
 The editor pauses it in edit mode with Animate off and while Play is paused, and `Session.Step` adds one step, so a paused Play stops animations and particles as well as the game systems.
+Stop restores the game's scale and gravity from before Play and ends a freeze.
 The `fx` tool writes it for play, pause, step and speed.
 
 Seeking stays particle-specific: the `particles.Seek` resource restarts every emitter and replays up to 600 unscaled ticks.

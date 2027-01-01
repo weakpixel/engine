@@ -44,6 +44,8 @@ Decisions:
 - **Sequential impulses with warm starting, then position correction.**
   Accumulated impulses are kept per contact between substeps (a map keyed by pair and tile cell), so a stack settles with the default four passes.
   Position correction takes the largest push per direction and axis instead of the sum, so a box on two tile cells is not lifted twice.
+- **An `Impact` is per side of the body.**
+  A tile grid is one collider for the whole room, so with one Impact per pair a body that touches a wall would land unnoticed on the floor of the same layer.
 - **Mirrored contacts become one constraint.**
   When both sides detect each other, collision reports two contacts; solving both would push the pair twice.
 - **Internal tile edges are dropped** by checking the neighbor cell in the normal's direction, the classic fix for snagging on tile seams.
