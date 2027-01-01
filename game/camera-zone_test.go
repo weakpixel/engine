@@ -8,6 +8,7 @@ import (
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
+	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/runtime/camera"
 )
 
@@ -32,6 +33,8 @@ func newZoneStage(t *testing.T, cfg Config, block string, at gfx.Vec2, zones ...
 		{"id":"hall","camera":` + block + `,"position":{"x":0,"y":0},"size":{"x":1000,"y":400},"objects":[` + strings.Join(zones, ",") + `]},
 		{"id":"side","position":{"x":1000,"y":0},"size":{"x":400,"y":400},"objects":[]}]}`
 	cfg.NoAudio, cfg.InlineAssets = true, true
+	// Reading the real devices of a display test allocates.
+	cfg.Input.Source = &input.ManualSource{}
 	cfg.Width, cfg.Height = 100, 50
 	cfg.FS = fstest.MapFS{"w.world.json": {Data: []byte(world)}}
 	cfg.OnAssetError = func(err error) { s.errors = append(s.errors, err) }
