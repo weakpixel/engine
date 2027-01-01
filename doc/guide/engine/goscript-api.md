@@ -653,12 +653,28 @@ particles.Stop(e Entity)
 
 ## `physics` namespace
 
+### `physics.Gravity`
+
+physics.Gravity returns the world gravity, in world units per second squared. It is what pulls a PhysicsBody with a GravityScale of 1.
+
+```text
+physics.Gravity() Vec2
+```
+
 ### `physics.MoveAndSlide`
 
 physics.MoveAndSlide moves e by delta against the solids its collider detects, uses its Mover settings, writes Contacts if it has one, and returns how far it moved.
 
 ```text
 physics.MoveAndSlide(e Entity, delta Vec2) Vec2
+```
+
+### `physics.SetGravity`
+
+physics.SetGravity sets the world gravity from the next physics step on, until it is set again; rooms and worlds do not change it.
+
+```text
+physics.SetGravity(g Vec2)
 ```
 
 ## `prefab` namespace
@@ -1201,5 +1217,39 @@ speech.StopDialogue stops box's dialogue.
 
 ```text
 speech.StopDialogue(box Entity)
+```
+
+## `time` namespace
+
+### `time.Freeze`
+
+time.Freeze stops time for seconds of real time, at least one tick, and lets it go on by itself at the scale it had. During a freeze another one only counts if it lasts longer than the rest of the first.
+
+```text
+time.Freeze(seconds float)
+```
+
+### `time.Scale`
+
+time.Scale returns the game's time scale: 1 is normal speed.
+
+```text
+time.Scale() float
+```
+
+### `time.SetScale`
+
+time.SetScale sets the game's time scale from the next tick on, until it is set again: 1 is normal speed, 0.5 slow motion, 0 stops time.
+
+```text
+time.SetScale(s float)
+```
+
+### `time.UnscaledDt`
+
+time.UnscaledDt returns the length of a tick in seconds of real time, for what must go on in slow motion or a freeze.
+
+```text
+time.UnscaledDt() float
 ```
 

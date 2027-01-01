@@ -77,7 +77,9 @@ func init() {
 		bind.Func{Name: "particles.Play", Fn: script_particles_Play, Keys: []bind.Key{bind.KeyOf[gfx.EffectHandle](0)}, Params: []bind.Type{bind.Any, bind.Vec2}, Results: []bind.Type{bind.Entity}, Doc: "particles.Play spawns a one-shot emitter of effect at pos and returns it: an entity with a Transform and a ParticleEmitter with DespawnOnDone, owned by the calling system's scene like world.Spawn. It exists at the end of the stage and deletes itself once its particles are done."},
 		bind.Func{Name: "particles.Restart", Fn: script_particles_Restart, Params: []bind.Type{bind.Entity}, Doc: "particles.Restart starts e's effect over: Time and Done are zeroed and Stop cleared."},
 		bind.Func{Name: "particles.Stop", Fn: script_particles_Stop, Params: []bind.Type{bind.Entity}, Doc: "particles.Stop stops e's emitter from spawning; live particles finish their life."},
+		bind.Func{Name: "physics.Gravity", Fn: script_physics_Gravity, Results: []bind.Type{bind.Vec2}, Doc: "physics.Gravity returns the world gravity, in world units per second squared. It is what pulls a PhysicsBody with a GravityScale of 1."},
 		bind.Func{Name: "physics.MoveAndSlide", Fn: script_physics_MoveAndSlide, Params: []bind.Type{bind.Entity, bind.Vec2}, Results: []bind.Type{bind.Vec2}, Doc: "physics.MoveAndSlide moves e by delta against the solids its collider detects, uses its Mover settings, writes Contacts if it has one, and returns how far it moved."},
+		bind.Func{Name: "physics.SetGravity", Fn: script_physics_SetGravity, Params: []bind.Type{bind.Vec2}, Doc: "physics.SetGravity sets the world gravity from the next physics step on, until it is set again; rooms and worlds do not change it."},
 		bind.Func{Name: "prefab.Load", Fn: script_prefab_Load, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}, Params: []bind.Type{bind.Any}, Results: []bind.Type{bind.Any}, Doc: "prefab.Load returns the prefab p, which a key loads: prefab.Load(key) starts loading a prefab whose key is built at run time."},
 		bind.Func{Name: "prefab.Ready", Fn: script_prefab_Ready, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}, Params: []bind.Type{bind.Any}, Results: []bind.Type{bind.Bool}, Doc: "prefab.Ready reports whether the prefab p is loaded and can spawn."},
 		bind.Func{Name: "prefab.Spawn", Fn: script_prefab_Spawn, Keys: []bind.Key{bind.KeyOf[gfx.PrefabHandle](0)}, Params: []bind.Type{bind.Any, bind.Any}, Results: []bind.Type{bind.Entity}, Variadic: true, Doc: "prefab.Spawn queues spawning the prefab p with overrides (component values that replace or add the root's) and returns the root entity, which exists at the end of the stage and belongs to the calling system's scene, like world.Spawn. It fails for a prefab that is not ready: a constant key is loaded before the script starts, a key built at run time loads on first use (check prefab.Ready)."},
@@ -144,6 +146,10 @@ func init() {
 		bind.Func{Name: "speech.Speaking", Fn: script_speech_Speaking, Params: []bind.Type{bind.Entity}, Results: []bind.Type{bind.Bool}, Doc: "speech.Speaking reports whether e is saying a line."},
 		bind.Func{Name: "speech.Stop", Fn: script_speech_Stop, Params: []bind.Type{bind.Entity}, Doc: "speech.Stop ends e's line where it is."},
 		bind.Func{Name: "speech.StopDialogue", Fn: script_speech_StopDialogue, Params: []bind.Type{bind.Entity}, Doc: "speech.StopDialogue stops box's dialogue."},
+		bind.Func{Name: "time.Freeze", Fn: script_time_Freeze, Params: []bind.Type{bind.Float}, Doc: "time.Freeze stops time for seconds of real time, at least one tick, and lets it go on by itself at the scale it had. During a freeze another one only counts if it lasts longer than the rest of the first."},
+		bind.Func{Name: "time.Scale", Fn: script_time_Scale, Results: []bind.Type{bind.Float}, Doc: "time.Scale returns the game's time scale: 1 is normal speed."},
+		bind.Func{Name: "time.SetScale", Fn: script_time_SetScale, Params: []bind.Type{bind.Float}, Doc: "time.SetScale sets the game's time scale from the next tick on, until it is set again: 1 is normal speed, 0.5 slow motion, 0 stops time."},
+		bind.Func{Name: "time.UnscaledDt", Fn: script_time_UnscaledDt, Results: []bind.Type{bind.Float}, Doc: "time.UnscaledDt returns the length of a tick in seconds of real time, for what must go on in slow motion or a freeze."},
 	)
 }
 
@@ -1260,6 +1266,24 @@ func script_particles_Stop(c *goscript.Call) error {
 	return nil
 }
 
+// script_physics_Gravity is the script glue of physicsGravity, physics.Gravity in scripts.
+func script_physics_Gravity(c *goscript.Call) error {
+	a, err := bind.Begin(c, "physics.Gravity", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	r0, err := physicsGravity(p0)
+	if err != nil {
+		return a.Err(err)
+	}
+	a.Return(a.Vec2Value(r0))
+	return nil
+}
+
 // script_physics_MoveAndSlide is the script glue of physicsMoveAndSlide, physics.MoveAndSlide in scripts.
 func script_physics_MoveAndSlide(c *goscript.Call) error {
 	a, err := bind.Begin(c, "physics.MoveAndSlide", 2, false)
@@ -1283,6 +1307,26 @@ func script_physics_MoveAndSlide(c *goscript.Call) error {
 		return a.Err(err)
 	}
 	a.Return(a.Vec2Value(r0))
+	return nil
+}
+
+// script_physics_SetGravity is the script glue of physicsSetGravity, physics.SetGravity in scripts.
+func script_physics_SetGravity(c *goscript.Call) error {
+	a, err := bind.Begin(c, "physics.SetGravity", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Vec2(0)
+	if err != nil {
+		return err
+	}
+	if err := physicsSetGravity(p0, p1); err != nil {
+		return a.Err(err)
+	}
 	return nil
 }
 
@@ -2754,5 +2798,75 @@ func script_speech_StopDialogue(c *goscript.Call) error {
 	if err := speechStopDialogue(p0, p1); err != nil {
 		return a.Err(err)
 	}
+	return nil
+}
+
+// script_time_Freeze is the script glue of timeFreeze, time.Freeze in scripts.
+func script_time_Freeze(c *goscript.Call) error {
+	a, err := bind.Begin(c, "time.Freeze", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Float(0)
+	if err != nil {
+		return err
+	}
+	if err := timeFreeze(p0, float32(p1)); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_time_Scale is the script glue of timeScale, time.Scale in scripts.
+func script_time_Scale(c *goscript.Call) error {
+	a, err := bind.Begin(c, "time.Scale", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	r0 := timeScale(p0)
+	a.Return(bind.FloatValue(r0))
+	return nil
+}
+
+// script_time_SetScale is the script glue of timeSetScale, time.SetScale in scripts.
+func script_time_SetScale(c *goscript.Call) error {
+	a, err := bind.Begin(c, "time.SetScale", 1, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	p1, err := a.Float(0)
+	if err != nil {
+		return err
+	}
+	if err := timeSetScale(p0, float32(p1)); err != nil {
+		return a.Err(err)
+	}
+	return nil
+}
+
+// script_time_UnscaledDt is the script glue of timeUnscaledDt, time.UnscaledDt in scripts.
+func script_time_UnscaledDt(c *goscript.Call) error {
+	a, err := bind.Begin(c, "time.UnscaledDt", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	r0 := timeUnscaledDt(p0)
+	a.Return(bind.FloatValue(r0))
 	return nil
 }

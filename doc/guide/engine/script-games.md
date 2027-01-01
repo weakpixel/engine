@@ -224,7 +224,7 @@ engine.Volume(engine.BusMusic, 0.7)
 | `engine.PostFade(color)` | The fade color the chain starts with; zero alpha is no fade |
 | `engine.CameraRig(engine.CameraConfig{...})` | The [follow camera](camera.md): `Mode` (`engine.FollowDefault`, `FollowSmooth`, `FollowDeadZone`, `FollowSpring`, `FollowLookAhead`), `SmoothTime`, `DeadZone` (half size), `DeadZoneOn`, `SpringFrequency`, `SpringDamping`, `LookAheadOn`, `LookAheadDistance`, `LookAheadTime`, `LookAheadMinSpeed`, `Bounds` (`rect(x, y, w, h)`), `TeleportDistance`, `Shake` (`engine.ShakeConfig{MaxOffset, MaxAngle, Frequency, Decay, Exponent, InBounds, Off}`); once |
 | `engine.Volume(bus, v)`, `engine.Master(v)` | Mixer volumes ([audio](audio.md)); `bus` is `engine.BusSFX`, `BusMusic`, `BusUI`, `BusVoice` or another bus up to 7 |
-| `engine.TimeScale(v)` | The game's time scale at the start |
+| `engine.TimeScale(v)` | The game's time scale at the start; scripts change it with `time.SetScale` |
 
 Times are in seconds, and `Params` is a list of up to four numbers (the shader's `Params` vec4; missing ones are 0).
 Targets are ints: `engine.TargetChain`, `TargetFrame`, `TargetPrevious`, the value of `engine.Group` or of `engine.PostTarget`.

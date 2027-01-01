@@ -199,6 +199,8 @@ type Session struct {
 	editLayout render.Layout
 	// playResources are the values of the script resources at Play.
 	playResources script.ResourceValues
+	// playClock is the time scale and the gravity at Play.
+	playClock playClock
 	// rooms is what the game's room director does of Play (play-rooms.go).
 	rooms playRooms
 	// transition is the room transition being previewed, nil for none

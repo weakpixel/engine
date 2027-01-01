@@ -338,17 +338,42 @@ func (f *flags) add(n gfx.Vec2, other ecs.Entity) {
 }
 
 // sendImpacts sends an Impact for each detecting side of a solid pair that
-// was not solid in the last tick nor earlier in this one.
+// was not solid on that side in the last tick nor earlier in this one.
 func (s *System) sendImpacts() {
 	for i := range s.contacts {
 		c := &s.contacts[i]
 		if c.aDet {
-			s.impact(impactKey{c.Self, c.Other, c.Tiles}, c.Normal, c.ApproachSpeed)
+			s.impact(impactKey{c.Self, c.Other, c.Tiles, sideOf(c.Normal)}, c.Normal, c.ApproachSpeed)
 		}
 		if c.bDet {
-			s.impact(impactKey{c.Other, c.Self, nil}, c.Normal.Mul(-1), c.ApproachSpeed)
+			n := c.Normal.Mul(-1)
+			s.impact(impactKey{c.Other, c.Self, nil, sideOf(n)}, n, c.ApproachSpeed)
 		}
 	}
+}
+
+// side is the side of a body that a contact is on.
+type side uint8
+
+const (
+	sideBottom side = iota
+	sideTop
+	sideLeft
+	sideRight
+)
+
+// sideOf returns the side of a body that a contact with normal n, pointing
+// out of the other collider, is on: the axis n leans to.
+func sideOf(n gfx.Vec2) side {
+	switch {
+	case xmath.Abs(n.Y) >= xmath.Abs(n.X) && n.Y <= 0:
+		return sideBottom
+	case xmath.Abs(n.Y) >= xmath.Abs(n.X):
+		return sideTop
+	case n.X > 0:
+		return sideLeft
+	}
+	return sideRight
 }
 
 func (s *System) impact(k impactKey, n gfx.Vec2, speed float32) {
