@@ -128,6 +128,7 @@ func (r *Rooms) changeWorld(next *game.Room) {
 	r.e.DeleteWorldObjects(gone)
 	r.holdTravelerAssets(r.travelingEntities()) // lets go of the old ones'
 	clear(r.scroll.failed)
+	r.e.ResetCameraFollow()
 	r.e.ResetWorldLayers() // a restarted world still has what the game changed
 }
 

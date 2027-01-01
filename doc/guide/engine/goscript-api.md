@@ -195,6 +195,14 @@ camera.Pos returns the world position at the center of the view.
 camera.Pos() Vec2
 ```
 
+### `camera.ResetFollow`
+
+camera.ResetFollow takes back everything SetFollow set.
+
+```text
+camera.ResetFollow()
+```
+
 ### `camera.SetBounds`
 
 camera.SetBounds keeps the view inside b; the zero rectangle is unbounded.
@@ -217,6 +225,22 @@ camera.Snap makes the camera jump to its goal on the next tick instead of moving
 
 ```text
 camera.Snap()
+```
+
+### `camera.View`
+
+camera.View returns the rectangle of the world the camera shows: ViewSize around Pos.
+
+```text
+camera.View() Rect
+```
+
+### `camera.ViewSize`
+
+camera.ViewSize returns the width and height of the world the camera shows, in world units: it follows the zoom and the size of the game's screen. A rotation does not count.
+
+```text
+camera.ViewSize() Vec2
 ```
 
 ### `camera.Zoom`

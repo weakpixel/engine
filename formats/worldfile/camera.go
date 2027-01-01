@@ -1,6 +1,9 @@
 package worldfile
 
-import "slices"
+import (
+	"errors"
+	"slices"
+)
 
 // Camera is the camera block of a world or a room: how the follow camera
 // behaves while the world's rooms are loaded (see camera.md and worlds.md).
@@ -12,6 +15,10 @@ type Camera struct {
 	Mode string `json:"mode,omitempty"`
 	// Axes is the followed axes, one of [CameraAxes]; "" inherits.
 	Axes string `json:"axes,omitempty"`
+	// Anchor is where a static camera stands, in pixels from the room's
+	// top-left corner; nil is the center. Only a room sets it, because rooms
+	// have different sizes.
+	Anchor *Vec `json:"anchor,omitempty"`
 	// Zoom is the zoom policy; nil inherits. It merges as one unit: a room
 	// that sets it replaces the world's whole zoom.
 	Zoom *CameraZoom `json:"zoom,omitempty"`
@@ -101,7 +108,7 @@ var (
 // IsZero reports whether the block sets nothing. A nil block is zero, and
 // so is a stage object that sets no field.
 func (c *Camera) IsZero() bool {
-	return c == nil || c.Mode == "" && c.Axes == "" && c.Zoom == nil && c.Blend == nil &&
+	return c == nil || c.Mode == "" && c.Axes == "" && c.Anchor == nil && c.Zoom == nil && c.Blend == nil &&
 		c.Teleport == nil && !c.Smooth.sets() && !c.DeadZone.sets() && !c.Spring.sets() && !c.LookAhead.sets()
 }
 
@@ -148,6 +155,7 @@ func (c *Camera) Merge(over_ *Camera) Camera {
 		if b.Axes != "" {
 			out.Axes = b.Axes
 		}
+		copyTo(&out.Anchor, b.Anchor)
 		copyTo(&out.Zoom, b.Zoom)
 		copyTo(&out.Blend, b.Blend)
 		copyTo(&out.Teleport, b.Teleport)
@@ -173,6 +181,14 @@ func (c *Camera) Merge(over_ *Camera) Camera {
 		}
 	}
 	return out
+}
+
+// Validate returns every mistake in the block, each with the path of its
+// field ("camera.zoom.mode"), joined, or nil. A nil block is valid.
+func (c *Camera) Validate() error {
+	var e errs
+	c.check(&e, "camera")
+	return errors.Join(e...)
 }
 
 // check validates the block, adding every problem to e under path.

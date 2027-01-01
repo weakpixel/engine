@@ -47,6 +47,7 @@ func (r *Rooms) Release() []*game.Room {
 		r.endSlide()
 	}
 	r.clearReach()
+	r.e.ResetCameraFollow()
 	rooms := r.Loaded()
 	for _, l := range r.scroll.loaded {
 		if !l.live {

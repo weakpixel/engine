@@ -140,9 +140,10 @@ func (e *Engine) buildSchedule() {
 			// the authored tweens (TweenMotion components) right before the
 			// tween system advances them, after physics (simulate) ran once,
 			// so a KinematicTarget already holds its body's position. The
-			// follow camera runs before the game's camera systems, so they
+			// camera zone the target is in is applied before the camera moves.
+			// The follow camera runs before the game's camera systems, so they
 			// can add to its result (shake) or override it.
-			engine = []*engineRunner{{run: e.motionSys, name: "motion"}, {run: e.tweensSys, name: "tweens"}, {run: e.cameraSys, name: "follow camera"}}
+			engine = []*engineRunner{{run: e.motionSys, name: "motion"}, {run: e.tweensSys, name: "tweens"}, {run: newZoneSystem(e), name: "camera zones"}, {run: e.cameraSys, name: "follow camera"}}
 		}
 		e.stageRunners[st] = &stageRunner{e: e, st: st, engine: engine}
 		s.AddRunner(e.stageRunners[st])

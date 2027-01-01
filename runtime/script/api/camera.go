@@ -1,8 +1,11 @@
 package api
 
 import (
+	"cmp"
+
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/game"
+	"github.com/weakpixel/engine/render/extract"
 	"github.com/weakpixel/engine/runtime/camera"
 	"github.com/weakpixel/engine/xmath"
 )
@@ -43,6 +46,31 @@ func cameraZoom(ctx *game.Context) float32 {
 //
 // +script:export:ns=camera,name=SetZoom
 func cameraSetZoom(ctx *game.Context, z float32) { ctx.Engine.Camera().Zoom = z }
+
+// cameraViewSize returns the width and height of the world the camera shows,
+// in world units: it follows the zoom and the size of the game's screen. A
+// rotation does not count.
+//
+// +script:export:ns=camera,name=ViewSize
+func cameraViewSize(ctx *game.Context) xmath.Vec2 {
+	cam := ctx.Engine.Camera()
+	view := cam.ViewportRect(ecs.GetResource[extract.Screen](ctx.World).Size)
+	zoom := cmp.Or(cam.Zoom, 1)
+	return xmath.Vec2{X: float32(view.Dx()) / zoom, Y: float32(view.Dy()) / zoom}
+}
+
+// cameraView returns the rectangle of the world the camera shows: ViewSize
+// around Pos.
+//
+// +script:export:ns=camera,name=View
+func cameraView(ctx *game.Context) xmath.Rect {
+	return xmath.RectCentered(ctx.Engine.Camera().Pos, cameraViewSize(ctx))
+}
+
+// cameraResetFollow takes back everything SetFollow set.
+//
+// +script:export:ns=camera,name=ResetFollow
+func cameraResetFollow(ctx *game.Context) { ctx.Engine.ResetCameraFollow() }
 
 // cameraFollow makes the camera follow e: at the end of the stage, e gets
 // a camera.Target and every other entity loses its one. A dead e only

@@ -1,10 +1,14 @@
 package camera
 
-import "time"
+import (
+	"time"
+
+	"github.com/weakpixel/engine/gfx"
+)
 
 // Settings is the part of a [Rig] that describes how the camera behaves, as
 // opposed to its state, its bounds and the shake: the follow preset, the
-// axes, the zoom and the blend, and the parameters of the follow stages. A
+// axes, the place of a static camera, the zoom and the blend, and the parameters of the follow stages. A
 // world file sets it per world and per room, and the engine
 // applies it with [Rig.SetSettings]. The zero value is the default
 // camera: follow both axes, the default mode, manual zoom, no blending, the
@@ -14,6 +18,9 @@ type Settings struct {
 	Mode FollowMode
 	// Axes is the followed axes; see Rig.Axes.
 	Axes FollowAxes
+	// Anchor and Anchored are the place of a static camera; see Rig.Anchor.
+	Anchor   gfx.Vec2
+	Anchored bool
 	// Zoom is the zoom policy; see Rig.Zoom.
 	Zoom Zoom
 	// Blend is the easing time of bounds and zoom changes; see Rig.Blend.
@@ -44,7 +51,7 @@ func (s Settings) Check() {
 // Settings returns the rig's current [Settings].
 func (r *Rig) Settings() Settings {
 	return Settings{
-		Mode: r.Mode, Axes: r.Axes, Zoom: r.Zoom, Blend: r.Blend,
+		Mode: r.Mode, Axes: r.Axes, Anchor: r.Anchor, Anchored: r.Anchored, Zoom: r.Zoom, Blend: r.Blend,
 		Smooth: r.Smooth, DeadZone: r.DeadZone, Spring: r.Spring, LookAhead: r.LookAhead,
 		TeleportDistance: r.TeleportDistance,
 	}
@@ -57,6 +64,7 @@ func (r *Rig) Settings() Settings {
 func (r *Rig) SetSettings(s Settings) {
 	s.Check()
 	r.Mode, r.Axes, r.Zoom, r.Blend = s.Mode, s.Axes, s.Zoom, s.Blend
+	r.Anchor, r.Anchored = s.Anchor, s.Anchored
 	r.Smooth, r.DeadZone, r.Spring, r.LookAhead = s.Smooth, s.DeadZone, s.Spring, s.LookAhead
 	r.TeleportDistance = s.TeleportDistance
 }

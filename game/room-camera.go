@@ -1,9 +1,12 @@
 package game
 
 import (
+	"cmp"
+	"errors"
 	"time"
 
 	"github.com/weakpixel/asset"
+	"github.com/weakpixel/ecs"
 
 	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
@@ -13,9 +16,9 @@ import (
 // roomCamera is the engine's record of the camera settings a room applied
 // to the [camera.Rig] (see [Engine.CameraBase]).
 type roomCamera struct {
-	// applied is set while a room's settings are on the rig; base is then
-	// the game's own settings, captured before the first room applied
-	// anything.
+	// applied is set while something is over the game's own settings on the
+	// rig: a room's, or a script's (follow). base is then the game's own,
+	// captured before.
 	applied bool
 	base    camera.Settings
 	// owner is the room whose settings are applied: the last one that
@@ -27,6 +30,23 @@ type roomCamera struct {
 	// bounds are the bounds the engine last set. A game that changed them
 	// since keeps its value when a reload applies the room again.
 	bounds gfx.Rect
+	// zone is the camera zone the target is in (camera-zone.go).
+	zone zoneState
+	// follow is what SetCameraFollow put on top of everything.
+	follow worldfile.Camera
+	zoom   lentZoom
+}
+
+// lentZoom gives Camera.Zoom back to a game that sets it itself (no zoom
+// policy), after a zone or SetCameraFollow had a zoom of its own.
+type lentZoom struct {
+	// lent is set while a zone or SetCameraFollow zooms, and back while the
+	// zoom is on its way to own, the game's.
+	lent, back bool
+	own        float32
+	// seen is Camera.Zoom when the way back started; the game keeps a zoom it
+	// set since.
+	seen float32
 }
 
 // CameraBase returns the game's own camera settings: what the rig has
@@ -53,12 +73,118 @@ func (e *Engine) SetCameraBase(s camera.Settings) {
 		return
 	}
 	e.cam.base = s
-	e.applyRoomCamera(e.cam.owner, false)
+	e.applyCameraSettings()
+}
+
+// SetCameraFollow changes how the camera behaves while the game runs: every
+// field that c sets goes over the game's own settings, the room's and a
+// camera zone's, from the next tick on and without a snap. Calls add up, and
+// fields no call set keep following the room. It stays across rooms until
+// [Engine.ResetCameraFollow]; the room director calls that when the game
+// enters another world or starts its world again.
+//
+// It returns the mistakes in c ([worldfile.Camera.Validate]), and an error
+// for an Anchor, which belongs to a room; it then changes nothing.
+func (e *Engine) SetCameraFollow(c worldfile.Camera) error {
+	if err := c.Validate(); err != nil {
+		return err
+	}
+	if c.Anchor != nil {
+		return errors.New("camera.anchor: only a room's camera block can set it")
+	}
+	if c.IsZero() {
+		return nil
+	}
+	e.captureCamera()
+	e.cam.follow = e.cam.follow.Merge(&c)
+	e.applyCameraSettings()
+	return nil
+}
+
+// ResetCameraFollow takes back everything [Engine.SetCameraFollow] set.
+func (e *Engine) ResetCameraFollow() {
+	if e.cam.follow.IsZero() {
+		return
+	}
+	e.cam.follow = worldfile.Camera{}
+	e.applyCameraSettings()
+	e.releaseCamera()
+}
+
+// captureCamera keeps the game's own settings before something goes over
+// them.
+func (e *Engine) captureCamera() {
+	if !e.cam.applied {
+		e.cam.base, e.cam.applied = e.rig.Settings(), true
+	}
+}
+
+// releaseCamera ends captureCamera once nothing is over the game's own
+// settings anymore. They are on the rig then, unless the zoom is still on its
+// way back.
+func (e *Engine) releaseCamera() {
+	if c := &e.cam; c.owner == nil && c.follow.IsZero() && !c.zoom.back {
+		c.applied = false
+	}
+}
+
+// applyCameraSettings sets the rig's settings from all that has a say: the
+// game's own, the world and the room, the zone, and SetCameraFollow.
+func (e *Engine) applyCameraSettings() {
+	c := &e.cam
+	s := c.base
+	if c.owner != nil {
+		room, file := e.currentRoom(c.owner.world)
+		s = mergeCamera(s, file, room)
+	}
+	manual := isManual(s.Zoom)
+	if z := c.zone.in; z.entity != (ecs.Entity{}) {
+		s = z.zone.Over(s, z.area)
+	}
+	s = CameraSettings(s, c.follow)
+	c.zoom.update(manual && !isManual(s.Zoom), manual, e.camera.Zoom)
+	if c.zoom.back {
+		s.Zoom = camera.Zoom{Mode: camera.ZoomFixed, Value: c.zoom.own}
+	}
+	e.rig.SetSettings(s)
+}
+
+func isManual(z camera.Zoom) bool { return z.Mode == "" || z.Mode == camera.ZoomManual }
+
+// update notes whether the game's zoom is lent now. manual says that the zoom
+// is the game's to set without the loan, and zoom is Camera.Zoom.
+func (l *lentZoom) update(lent, manual bool, zoom float32) {
+	switch {
+	case lent && !l.lent && !l.back:
+		l.own = cmp.Or(zoom, 1)
+	case !lent && l.lent && manual:
+		l.back, l.seen = true, zoom
+	}
+	l.back = l.back && manual && !lent
+	l.lent = lent
+}
+
+// returnZoom ends the way of the zoom back to the game's once it is there, or
+// when the game set another one.
+func (e *Engine) returnZoom() {
+	l := &e.cam.zoom
+	if !l.back {
+		return
+	}
+	now := e.camera.Zoom
+	there := now == l.own && !e.rig.Gliding() && !e.rig.Pending()
+	if !there && (l.seen == 0 || now == l.seen) {
+		l.seen = 0 // from here on the rig writes the zoom
+		return
+	}
+	l.back = false
+	e.applyCameraSettings()
+	e.releaseCamera()
 }
 
 // Camera returns the camera settings the room asks for: the
 // game's own settings ([Engine.CameraBase]) with the world's camera block
-// and then the room's merged over them. Code that does not use the engine's
+// and then the room's merged over them, without a camera zone. Code that does not use the engine's
 // automatic application ([Config.NoRoomCamera]) applies it with
 // Engine.CameraRig().SetSettings. It returns the zero Settings for a
 // document, and before the room's world is
@@ -75,14 +201,27 @@ func (rm *Room) Camera() camera.Settings {
 // mergeCamera applies the world's and then the room's camera block over
 // base.
 func mergeCamera(base camera.Settings, f *worldfile.File, room *worldfile.Room) camera.Settings {
-	return CameraSettings(base, f.Camera.Merge(room.Camera))
+	c := f.Camera.Merge(room.Camera)
+	s := CameraSettings(base, c)
+	if a := c.Anchor; a != nil {
+		s.Anchor, s.Anchored = CameraAnchor(roomRect(room), *a), true
+	}
+	return s
+}
+
+// CameraAnchor converts the anchor of a camera block, in pixels from the
+// top-left corner of a room that covers the world rectangle room, to
+// [camera.Settings] Anchor.
+func CameraAnchor(room gfx.Rect, a worldfile.Vec) gfx.Vec2 {
+	return room.Min.Add(gfx.Vec2{X: float32(a.X), Y: float32(a.Y)})
 }
 
 // CameraSettings returns base with every field that the camera block c
 // sets replacing base's: the conversion the engine applies when a room
 // spawns, for tools that preview it. c is usually a world's block merged
 // with a room's ([worldfile.Camera.Merge]), and valid ([worldfile.Validate]
-// checks it).
+// checks it). It skips the anchor, which needs the room's place
+// ([CameraAnchor]).
 func CameraSettings(base camera.Settings, c worldfile.Camera) camera.Settings {
 	if c.Mode != "" {
 		base.Mode = camera.FollowMode(c.Mode)
@@ -200,10 +339,7 @@ func (e *Engine) enterRoomCamera(rm *Room) {
 // room captures the game's own settings, and every room sets the rig's
 // settings and bounds, and snaps it if snap is set.
 func (e *Engine) useRoomCamera(rm *Room, snap bool) {
-	if !e.cam.applied {
-		e.cam.base, e.cam.applied = e.rig.Settings(), true
-	}
-	e.cam.owner = rm
+	e.captureCamera()
 	e.applyRoomCamera(rm, true)
 	if snap {
 		e.rig.Snap()
@@ -214,18 +350,25 @@ func (e *Engine) useRoomCamera(rm *Room, snap bool) {
 // owner: its current settings ([Engine.currentRoom]), and its bounds
 // (always for a room the camera enters, else only while the game left the
 // last ones alone). Entering a room also clears Rig.Reach, which belongs to
-// the room before.
+// the room before, and leaves the zone.
 func (e *Engine) applyRoomCamera(rm *Room, enter bool) {
 	c := &e.cam
-	room, file := e.currentRoom(rm.world)
-	e.rig.SetSettings(mergeCamera(c.base, file, room))
-	if b := roomRect(room); enter || e.rig.Bounds == c.bounds {
-		e.rig.Bounds, c.bounds = b, b
+	c.owner = rm
+	if enter {
+		e.leaveCameraZone()
+	}
+	e.applyCameraSettings()
+	room, _ := e.currentRoom(rm.world)
+	bounds := &e.rig.Bounds
+	if c.zone.held && *bounds == c.zone.in.area {
+		bounds = &c.zone.outside
+	}
+	if b := roomRect(room); enter || *bounds == c.bounds {
+		*bounds, c.bounds = b, b
 	}
 	if enter {
 		e.rig.Reach = gfx.Rect{}
 	}
-	c.owner = rm
 	c.version = rm.world.latest.version
 }
 
@@ -288,6 +431,9 @@ func (e *Engine) leaveRoomCamera(rm *Room) {
 			return
 		}
 	}
-	c.owner, c.applied = nil, false
-	e.rig.SetSettings(c.base)
+	c.owner = nil
+	e.leaveCameraZone()
+	c.zone.owed = 0 // nothing to glide to
+	e.applyCameraSettings()
+	e.releaseCamera()
 }

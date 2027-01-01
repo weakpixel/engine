@@ -136,7 +136,8 @@ func CreateRoom(doc []byte, id string, pos, size worldfile.Vec) ([]byte, error) 
 // and edits then carry the shifts that keep the content where it is in the
 // world (they are empty for the right and bottom edges). Cells shift by
 // whole tiles only, so in a world with a tile layer the position and the size
-// must be whole tiles, or differ from the old ones by whole tiles. A shift of
+// must be whole tiles, or differ from the old ones by whole tiles. The anchor
+// of the room's camera block stays where it is in the world too. A shift of
 // a layer the room has no cells in is skipped.
 func ResizeRoom(doc []byte, room string, pos, size worldfile.Vec, layers []LayerShift, edits []ObjectEdit) ([]byte, error) {
 	w, err := open(doc)
@@ -159,6 +160,11 @@ func ResizeRoom(doc []byte, room string, pos, size worldfile.Vec, layers []Layer
 	next, err := set(doc, pos, "rooms", ri, "position")
 	if err == nil {
 		next, err = set(next, size, "rooms", ri, "size")
+	}
+	if cam := r.Camera; err == nil && cam != nil && cam.Anchor != nil {
+		// A static camera stays where it is in the world, like the content.
+		was := w.f.Rooms[ri].Position
+		next, err = set(next, worldfile.Vec{X: cam.Anchor.X + was.X - pos.X, Y: cam.Anchor.Y + was.Y - pos.Y}, "rooms", ri, "camera", "anchor")
 	}
 	for _, sh := range layers {
 		if err != nil {

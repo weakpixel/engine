@@ -35,3 +35,21 @@ func SetRoomCamera(doc []byte, room string, c *worldfile.Camera) ([]byte, error)
 	}
 	return done(set(doc, c, "rooms", i, "camera"))
 }
+
+// SetRoomCameraAnchor sets where the static camera of room stands, in pixels
+// from the room's top-left corner, and leaves the rest of the room's camera
+// block alone; nil takes it back to the room's center. Errors are those of
+// [SetRoomCamera].
+func SetRoomCameraAnchor(doc []byte, room string, at *worldfile.Vec) ([]byte, error) {
+	w, err := open(doc)
+	if err != nil {
+		return nil, err
+	}
+	r, _, err := w.decoded(room)
+	if err != nil {
+		return nil, err
+	}
+	c := r.Camera.Merge(nil)
+	c.Anchor = at
+	return SetRoomCamera(doc, room, &c)
+}
