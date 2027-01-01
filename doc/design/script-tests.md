@@ -86,3 +86,19 @@ The types of `t` and `t.Player(i)` are made per runtime, since `t.Object` return
   It uses the standard library only, so an editor host can import it.
 - **A Go project is refused.**
   Its components are Go code that `wpix-runtime` does not have; `scripttest.Run` works from its own `go test`, with hooks for its host functions and systems.
+
+## A script from outside
+
+`wpix run --script` adds a script to one start of the game ([guide](../guide/engine/script-from-outside.md), [`auto.go`](../../runtime/script/auto.go)).
+
+- **It is a file on disk, not an asset.**
+  The game must not change for it, and it has to work on an export.
+- **It runs as an audio runner.**
+  Those run in every tick after the systems, also while a scene pauses the game or a room change holds it.
+  A watcher that stops with the game would miss the pause menu.
+- **Its names are its own.**
+  `goscript.Env.Extend` copies the environment, so a script of the game that calls `auto.Shot` is a compile error in every start.
+- **The engine ends the run, not the script.**
+  `game.AutoRun` holds the game while a picture is drawn and until the last one is written, and it has the time limit.
+  Variables carry the request, because a Go game has its own `main`.
+- **Tests and this script share the controls** (`internal/controls`), so an action means the same in both.

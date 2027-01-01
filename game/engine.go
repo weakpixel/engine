@@ -215,6 +215,9 @@ func New(cfg Config) *Engine {
 		ebiten.SetWindowVisible(false)
 		ebiten.SetRunnableOnUnfocused(true)
 	}
+	if os.Getenv(shotenv.Script) != "" {
+		cfg = cfg.withoutDevices()
+	}
 	cfg = cfg.withDefaults()
 	var shotsEnv shotEnv
 	cfg.Screenshots, shotsEnv = resolveShotEnv(cfg.Screenshots, os.Getenv)

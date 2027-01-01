@@ -34,6 +34,9 @@ const (
 	Quit = "WPIX_SCREENSHOT_QUIT"
 	// Timeout is how long the game may take for them with Quit ("60s").
 	Timeout = "WPIX_TIMEOUT"
+	// Script is the script from outside that runs with the game and ends it
+	// (package script, auto.go); its pictures go to Dir.
+	Script = "WPIX_SCRIPT"
 	// Hidden ("1") runs the game without a visible window, sound and input
 	// devices.
 	Hidden = "WPIX_HIDDEN"
@@ -42,10 +45,15 @@ const (
 // DefaultTimeout is how long a start with --shot may take.
 const DefaultTimeout = 60 * time.Second
 
-// Flags are the flags of a start that takes pictures. The zero value, and
-// one without File, is an ordinary start.
+// DefaultShots is the folder for the pictures of a script.
+const DefaultShots = "build/shots"
+
+// Flags are the flags of a start that takes pictures, with a file for one
+// picture or with a script. Without both it is an ordinary start.
 type Flags struct {
 	File    string        // --shot
+	Script  string        // --script
+	Shots   string        // --shots, "" means DefaultShots
 	At      string        // --shot-at, "" means tick 1
 	Max     int           // --shot-max, 0 means the full size
 	Timeout time.Duration // --timeout, 0 means DefaultTimeout
@@ -60,25 +68,43 @@ type flagSet interface {
 	DurationVar(p *time.Duration, name string, value time.Duration, usage string)
 }
 
-// Register adds the flags to fs.
+// Active reports whether f asks for more than an ordinary start.
+func (f Flags) Active() bool { return f.File != "" || f.Script != "" }
+
+// RegisterScript adds the flags of [Flags.Register] and those of a script.
+func (f *Flags) RegisterScript(fs flagSet) {
+	f.Register(fs)
+	fs.StringVar(&f.Script, "script", "", "run this goscript `file` with the game, which takes pictures and ends the game (auto.Shot, auto.Exit)")
+	fs.StringVar(&f.Shots, "shots", "", "`folder` for the pictures of --script (default "+DefaultShots+")")
+}
+
+// Register adds the flags of a single picture to fs.
 func (f *Flags) Register(fs flagSet) {
 	fs.StringVar(&f.File, "shot", "", "save a picture to this PNG `file` and quit, without showing a window or playing sound")
 	fs.StringVar(&f.At, "shot-at", "", "tick of the picture, 1 for the first one after loading (default 1); with several, such as 1,60, each file name gets its tick")
 	fs.IntVar(&f.Max, "shot-max", 0, "scale the picture down to at most this many pixels on its longer side")
-	fs.DurationVar(&f.Timeout, "timeout", 0, "fail when the pictures take longer than this (default 1m0s)")
-	fs.BoolVar(&f.Show, "show", false, "with --shot, show the window while the game runs")
+	fs.DurationVar(&f.Timeout, "timeout", 0, "fail when it takes longer than this (default 1m0s)")
+	fs.BoolVar(&f.Show, "show", false, "show the window while it runs")
 }
 
 // Check returns an error for flags that do not go together or a value out of
 // range.
 func (f Flags) Check() error {
-	if f.File == "" {
+	switch {
+	case !f.Active():
 		if f != (Flags{}) {
 			return errors.New("--shot-at, --shot-max, --timeout and --show need --shot")
 		}
 		return nil
-	}
-	if !strings.EqualFold(filepath.Ext(f.File), ".png") {
+	case f.File != "" && f.Script != "":
+		return errors.New("--shot does not work with --script: the script takes the pictures with auto.Shot")
+	case f.Script != "" && f.At != "":
+		return errors.New("--shot-at does not work with --script")
+	case f.Shots != "" && f.Script == "":
+		return errors.New("--shots needs --script")
+	case f.Script != "" && !strings.EqualFold(filepath.Ext(f.Script), ".gs"):
+		return fmt.Errorf("--script %q is not a .gs file", f.Script)
+	case f.File != "" && !strings.EqualFold(filepath.Ext(f.File), ".png"):
 		return fmt.Errorf("--shot %q is not a .png file", f.File)
 	}
 	if f.Max < 0 {
@@ -96,39 +122,65 @@ func (f Flags) Check() error {
 }
 
 // Env returns the variables that make the engine do what f says, as
-// "NAME=value"; nil for an ordinary start. A relative File is made absolute,
+// "NAME=value"; nil for an ordinary start. Relative paths are made absolute,
 // because the game may run in another folder.
 func (f Flags) Env() ([]string, error) {
-	if f.File == "" {
+	if !f.Active() {
 		return nil, nil
 	}
-	file, err := filepath.Abs(f.File)
+	f, err := f.absolute()
 	if err != nil {
 		return nil, err
 	}
-	hidden := "1"
+	hidden, timeout := "1", cmp.Or(f.Timeout, DefaultTimeout)
 	if f.Show {
 		hidden = ""
+		if f.Script != "" {
+			timeout = f.Timeout // somebody watches
+		}
 	}
-	return []string{
-		File + "=" + file, At + "=" + cmp.Or(f.At, "1"), Max + "=" + strconv.Itoa(f.Max), Quit + "=1",
-		Timeout + "=" + cmp.Or(f.Timeout, DefaultTimeout).String(), Hidden + "=" + hidden,
-	}, nil
+	env := []string{File + "=" + f.File, At + "=" + cmp.Or(f.At, "1")}
+	if f.Script != "" {
+		env = []string{Script + "=" + f.Script, Dir + "=" + f.Shots}
+	}
+	return append(env, Max+"="+strconv.Itoa(f.Max), Quit+"=1", Timeout+"="+timeout.String(), Hidden+"="+hidden), nil
 }
 
-// Args returns f as command line flags, with an absolute File as in Env; nil
+// absolute returns f with absolute paths and the folder for the pictures of a
+// script.
+func (f Flags) absolute() (Flags, error) {
+	if f.Script != "" {
+		f.Shots = cmp.Or(f.Shots, DefaultShots)
+	}
+	for _, p := range []*string{&f.File, &f.Script, &f.Shots} {
+		if *p == "" {
+			continue
+		}
+		abs, err := filepath.Abs(*p)
+		if err != nil {
+			return f, err
+		}
+		*p = abs
+	}
+	return f, nil
+}
+
+// Args returns f as command line flags, with absolute paths as in Env; nil
 // for an ordinary start.
 func (f Flags) Args() []string {
-	if f.File == "" {
+	if !f.Active() {
 		return nil
 	}
-	file, err := filepath.Abs(f.File)
-	if err != nil {
-		file = f.File
+	if abs, err := f.absolute(); err == nil {
+		f = abs
 	}
-	args := []string{"--shot", file}
-	if f.At != "" {
-		args = append(args, "--shot-at", f.At)
+	var args []string
+	for _, v := range []struct{ name, value string }{
+		{"--shot", f.File}, {"--script", f.Script}, {"--shots", f.Shots}, {"--shot-at", f.At},
+	} {
+		if v.value != "" {
+			args = append(args, v.name, v.value)
+		}
 	}
 	if f.Max != 0 {
 		args = append(args, "--shot-max", strconv.Itoa(f.Max))

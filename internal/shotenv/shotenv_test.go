@@ -100,3 +100,63 @@ func TestDefaultTimeoutInHelp(t *testing.T) {
 		t.Errorf("the help %q does not name %v", u, DefaultTimeout)
 	}
 }
+
+func TestScriptFlags(t *testing.T) {
+	abs := func(p string) string {
+		p, err := filepath.Abs(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	tests := []struct {
+		args string
+		want []string // variables
+		err  string
+	}{
+		{"--script a.gs", []string{Script + "=" + abs("a.gs"), Dir + "=" + abs(DefaultShots), Timeout + "=1m0s", Hidden + "=1", Quit + "=1"}, ""},
+		{"--script a.gs --shots out --timeout 5s --shot-max 80", []string{Dir + "=" + abs("out"), Timeout + "=5s", Max + "=80"}, ""},
+		{"--script a.gs --show", []string{Timeout + "=0s", Hidden + "="}, ""},
+		{"--script a.gs --show --timeout 5s", []string{Timeout + "=5s"}, ""},
+		{"--script a.txt", nil, "is not a .gs file"},
+		{"--script a.gs --shot a.png", nil, "--shot does not work with --script"},
+		{"--script a.gs --shot-at 3", nil, "--shot-at does not work with --script"},
+		{"--shots out --shot a.png", nil, "--shots needs --script"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.args, func(t *testing.T) {
+			var f Flags
+			fs := flag.NewFlagSet("", flag.ContinueOnError)
+			f.RegisterScript(fs)
+			if err := fs.Parse(strings.Fields(tt.args)); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.Check(); tt.err != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.err) {
+					t.Errorf("Check() = %v, want %q", err, tt.err)
+				}
+				return
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			env, err := f.Env()
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range tt.want {
+				if !slices.Contains(env, want) {
+					t.Errorf("no %s in %v", want, env)
+				}
+			}
+			var again Flags
+			fs = flag.NewFlagSet("", flag.ContinueOnError)
+			again.RegisterScript(fs)
+			if err := fs.Parse(f.Args()); err != nil {
+				t.Fatal(err)
+			}
+			if other, _ := again.Env(); !slices.Equal(env, other) {
+				t.Errorf("Args() gives %v, want %v", other, env)
+			}
+		})
+	}
+}

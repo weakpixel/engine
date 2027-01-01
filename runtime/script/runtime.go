@@ -182,6 +182,9 @@ func Install(e *game.Engine, cfg Config) *Runtime {
 		ecs.SetResource(w, &Data{dict: goscript.NewDict()})
 	}
 	ecs.SetResource(w, rt)
+	if run := e.AutoRun(); run != nil {
+		rt.installAuto(run) // first, so that it hears of a library that fails
+	}
 	rt.installLibraries()
 	rt.installWorldScripts()
 	return rt

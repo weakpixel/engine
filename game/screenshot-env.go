@@ -42,6 +42,10 @@ type shotEnv struct {
 	// timeout, with quit, bounds the time since the first Update.
 	timeout time.Duration
 	started time.Time
+	// script is the file of WPIX_SCRIPT, whose run auto controls once package
+	// script asked for it.
+	script string
+	auto   *AutoRun
 	// ended, when set, is called with the exit code once the run is over. New
 	// sets it for the process's own environment, tests do not.
 	ended func(code int)
@@ -59,8 +63,15 @@ const maxFraming = time.Second
 // that wants another exit code calls that with less.
 const endGrace = 5 * time.Second
 
-// pending reports whether a scheduled capture is still to come.
-func (s *shotEnv) pending() bool { return s.active() || s.outstanding > 0 }
+// pending reports whether the run has something left to do: a capture, or the
+// script from outside.
+func (s *shotEnv) pending() bool {
+	return s.active() || s.outstanding > 0 || s.auto != nil && !s.auto.over
+}
+
+// counts reports whether the schedule wants to know when the initial load is
+// over.
+func (s *shotEnv) counts() bool { return s.active() || s.auto != nil }
 
 // tick counts one tick after the initial load and requests the capture that
 // is due.
@@ -69,14 +80,20 @@ func (s *shotEnv) tick(e *Engine) {
 	if len(s.at) == 0 || s.at[0] > s.n {
 		return
 	}
-	req := ShotRequest{Path: s.file, MaxSize: s.max, Done: s.delivered}
-	if s.file != "" && s.several {
-		req.Path = shotenv.FileAt(s.file, s.at[0])
+	file := s.file
+	if file != "" && s.several {
+		file = shotenv.FileAt(file, s.at[0])
 	}
 	s.at = s.at[1:]
+	s.request(e, file)
+}
+
+// request captures the frame of the running tick into file and holds the game
+// until it is drawn.
+func (s *shotEnv) request(e *Engine, file string) {
 	s.outstanding++
 	s.framing, s.framingAt = true, time.Now()
-	e.Screenshot(req)
+	e.Screenshot(ShotRequest{Path: file, MaxSize: s.max, Done: s.delivered})
 }
 
 // delivered receives the result of a scheduled capture.
@@ -98,6 +115,14 @@ func (s *shotEnv) delivered(res ShotResult) {
 // for its file, and returns what ends the run of WPIX_SCREENSHOT_QUIT.
 func (s *shotEnv) update(e *Engine) (wait bool, err error) {
 	wait, err = s.check(e)
+	if err != nil && s.auto != nil {
+		if err == ebiten.Termination {
+			err = nil
+		}
+		if err = s.auto.result(err); err == nil {
+			err = ebiten.Termination
+		}
+	}
 	if err != nil && s.ended != nil {
 		code := 1
 		if err == ebiten.Termination {
@@ -120,18 +145,27 @@ func (s *shotEnv) check(e *Engine) (wait bool, err error) {
 		s.started = time.Now()
 	}
 	switch {
+	case s.script != "" && s.auto == nil:
+		return false, errNoScripts
 	case !s.pending():
+		if s.auto != nil && s.auto.err != nil {
+			return false, s.auto.err
+		}
 		if s.err != nil {
 			return false, s.err
 		}
 		return false, ebiten.Termination
+	case s.timeout > 0 && s.auto != nil && !s.auto.over && time.Since(s.started) > s.timeout:
+		return false, fmt.Errorf("game: %s did not end the game within %v", s.script, s.timeout)
 	case s.timeout > 0 && time.Since(s.started) > s.timeout:
 		if s.active() {
 			return false, fmt.Errorf("game: screenshot: tick %d did not come within %v", s.at[0], s.timeout)
 		}
 		return false, fmt.Errorf("game: screenshot: no picture within %v", s.timeout)
-	case s.framing || e.quit && s.outstanding > 0:
+	case s.framing || (e.quit || s.auto != nil && s.auto.over) && s.outstanding > 0:
 		return true, nil
+	case e.quit && s.auto != nil:
+		return false, fmt.Errorf("game: the game ended before %s ended it", s.script)
 	case e.quit:
 		return false, fmt.Errorf("game: screenshot: the game ended before tick %d", s.at[0])
 	}
@@ -193,7 +227,8 @@ func parseShotEnv(cfg ScreenshotConfig, getenv func(string) string) (ScreenshotC
 		}
 	}
 	// Without a picture to wait for, the game would end at its first tick.
-	env.quit = getenv(shotenv.Quit) == "1" && len(env.at) > 0
+	env.script = getenv(shotenv.Script)
+	env.quit = getenv(shotenv.Quit) == "1" && len(env.at) > 0 || env.script != ""
 	return cfg, env, errs
 }
 
@@ -208,11 +243,19 @@ func (c Config) hide() Config {
 	c.NoAudio = true
 	c.InlineAssets = true
 	c.Startup = nil
-	if c.Input.Source == nil {
-		c.Input.Source = &input.ManualSource{}
-	}
+	c = c.withoutDevices()
 	if c.Window == nil && c.Tool == nil {
 		c.Window = hiddenWindow{}
+	}
+	return c
+}
+
+// withoutDevices returns c with an input source that reads no device, unless
+// it has one: nobody plays a hidden game, and a script from outside presses
+// the controls itself.
+func (c Config) withoutDevices() Config {
+	if c.Input.Source == nil {
+		c.Input.Source = &input.ManualSource{}
 	}
 	return c
 }

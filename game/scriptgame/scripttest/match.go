@@ -13,7 +13,7 @@ import (
 	"github.com/weakpixel/engine/game/internal/headless"
 	"github.com/weakpixel/engine/game/scriptgame"
 	"github.com/weakpixel/engine/goscript"
-	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/internal/controls"
 	"github.com/weakpixel/engine/runtime/asset/library"
 	"github.com/weakpixel/engine/runtime/room"
 	"github.com/weakpixel/engine/runtime/script"
@@ -49,7 +49,7 @@ type match struct {
 	log output
 	tps int
 
-	input controls
+	input *controls.Controls
 	ticks int
 	// start is the room of StartWorld when the game was made for it.
 	start scriptgame.Start
@@ -97,7 +97,7 @@ func newMatch(r *runner, g *scriptgame.Game, pkg string, start scriptgame.Start)
 	cfg.NoTextures = true
 	cfg, src := headless.Config(cfg)
 	m.engine = game.New(cfg)
-	m.input = newControls(m.engine.Input(), src)
+	m.input = controls.New(m.engine.Input(), src)
 	g.OnError(m.gameError)
 	m.rt = g.Setup(m.engine, m.scriptConfig(pkg))
 	if r.o.Setup != nil {
@@ -229,12 +229,12 @@ func (m *match) gameError(err error) {
 func (m *match) step(t *testT, n int) error {
 	err := m.rt.Outside(func() {
 		for range n {
-			m.input.beforeTick()
+			m.input.BeforeTick()
 			if err := m.engine.Update(); err != nil {
 				m.gameError(err)
 			}
 			m.ticks++
-			m.input.afterTick()
+			m.input.AfterTick()
 			if t.stopped {
 				return
 			}
@@ -329,94 +329,4 @@ func someIDs(r *game.Room) string {
 		return "none with an id"
 	}
 	return strings.Join(ids, ", ")
-}
-
-// controls are the keys and sticks a test holds, in the input source of its
-// game.
-type controls struct {
-	router *input.Router
-	src    *input.ManualSource
-	empty  input.Frame // nothing is down
-	// held are the actions and keys that are down until released; pressed
-	// those of the next tick only.
-	held    []held
-	pressed []held
-	ticked  bool
-}
-
-// held is one action or key with the controls that are down for it.
-type held struct {
-	player int
-	name   string // the action, or "key " and the key
-	values []input.ControlValue
-}
-
-// newControls connects a gamepad for every player.
-func newControls(r *input.Router, src *input.ManualSource) controls {
-	for i := range min(r.Players(), input.MaxPads) {
-		src.Changes.Connected = append(src.Changes.Connected, input.DeviceInfo{ID: padOf(i), Name: fmt.Sprintf("Test gamepad %d", i+1)})
-	}
-	return controls{router: r, src: src, empty: src.Frame}
-}
-
-// padOf is the gamepad of player i.
-func padOf(i int) input.DeviceID { return input.FirstPadDevice + input.DeviceID(i) }
-
-func (c *controls) beforeTick() {
-	c.src.Frame = c.empty
-	for i := range min(c.router.Players(), input.MaxPads) {
-		c.src.Frame.Connect(padOf(i))
-	}
-	for _, list := range [][]held{c.held, c.pressed} {
-		for _, h := range list {
-			for _, cv := range h.values {
-				c.src.Frame.Move(cv, padOf(h.player))
-			}
-		}
-	}
-}
-
-func (c *controls) afterTick() {
-	c.pressed = c.pressed[:0]
-	c.ticked = true
-}
-
-// player returns player i with a device to play with.
-func (c *controls) player(i int) *input.Player {
-	p := c.router.Player(i)
-	if len(p.Devices()) == 0 && i < input.MaxPads {
-		p.Assign(padOf(i))
-	}
-	return p
-}
-
-// action returns the controls that give action name of a player its value.
-func (c *controls) action(player int, name string, x, y float32) (held, error) {
-	if !c.ticked {
-		return held{}, errors.New("no tick has run yet, so the controls are not there: call t.Start or t.Step first")
-	}
-	a, err := c.lookup(name)
-	if err != nil {
-		return held{}, err
-	}
-	values, err := c.player(player).ControlsFor(a, x, y)
-	return held{player: player, name: name, values: values}, err
-}
-
-func (c *controls) lookup(name string) (input.Action, error) {
-	a, ok := c.router.Actions().Lookup(name)
-	if !ok {
-		return 0, fmt.Errorf("the game has no action %q", name)
-	}
-	return a, nil
-}
-
-func (c *controls) release(player int, name string) {
-	kept := c.held[:0]
-	for _, h := range c.held {
-		if h.player != player || h.name != name {
-			kept = append(kept, h)
-		}
-	}
-	c.held = kept
 }

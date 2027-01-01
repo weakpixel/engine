@@ -4,6 +4,7 @@
 // a game.gs, an optional game.json and an assets folder, and no Go code.
 //
 //	wpix-runtime [--world key [--room id] [--spawn name]] [--shot file.png [--shot-at ticks]] [dir]
+//	wpix-runtime --script file.gs [--shots folder] [dir]
 //	wpix-runtime --test [--run regexp] [-v] [--json] [dir]
 //
 // dir defaults to the current folder; without a dir and without a game.gs
@@ -16,7 +17,8 @@
 // prints its errors and the old game keeps running). --world opens the game
 // in a room of that world instead of its own first one, also after a
 // restart. --shot saves a picture of the game and quits, without showing a
-// window (package internal/shotenv has its flags). --test runs the tests the game has in goscript, without a window,
+// window, and --script runs a goscript file with the game that takes pictures and
+// ends it (package internal/shotenv has the flags). --test runs the tests the game has in goscript, without a window,
 // and ends with exit code 1 when one fails (see test.go). Built with -tags editor
 // it runs the level editor host instead (see main_editor.go). See
 // doc/guide/engine/script-games.md.
@@ -65,7 +67,7 @@ func run(args []string) int {
 	fs.BoolVar(&tests.verbose, "v", false, "with --test, list the tests that passed and what they printed")
 	fs.BoolVar(&tests.json, "json", false, "with --test, write one JSON object per line (package support/testreport)")
 	var shot shotenv.Flags
-	shot.Register(fs)
+	shot.RegisterScript(fs)
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -77,8 +79,8 @@ func run(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 2
 	}
-	if tests.test && shot.File != "" {
-		fmt.Fprintln(os.Stderr, "--shot does not work with --test")
+	if tests.test && shot.Active() {
+		fmt.Fprintln(os.Stderr, "--shot and --script do not work with --test")
 		return 2
 	}
 	l, err := chooseLayout(fs.Args())
@@ -93,7 +95,7 @@ func run(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	if shot.File != "" {
+	if shot.Active() {
 		if err := errors.Join(shotenv.CheckDisplay(), shot.Apply()); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
@@ -105,7 +107,7 @@ func run(args []string) int {
 		return 1
 	}
 	defer p.Close()
-	p.once = shot.File != ""
+	p.once = shot.Active()
 	if err := ebiten.RunGame(p); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

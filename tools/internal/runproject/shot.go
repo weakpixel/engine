@@ -24,7 +24,7 @@ func (o Options) shotEnv(p Project) ([]string, error) {
 		v = ""
 	}
 	if v != "" && !newer(v, lastWithoutShots) {
-		return nil, fmt.Errorf("the project runs on engine %s, which has no --shot: set %s to a release after %s", v, from, lastWithoutShots)
+		return nil, fmt.Errorf("the project runs on engine %s, which has no --shot and no --script: set %s to a release after %s", v, from, lastWithoutShots)
 	}
 	if err := shotenv.CheckDisplay(); err != nil {
 		return nil, err

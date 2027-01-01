@@ -121,10 +121,13 @@ func (e *Engine) updateShots() {
 		}
 		s.keyDown = down
 	}
-	if e.startup == nil && s.env.active() {
+	if e.startup == nil && s.env.counts() {
 		// The load is asked for after the schedule ran, so that a room whose
 		// load the first tick starts counts.
 		s.env.began = s.env.began || e.initialLoadDone()
+		if a := s.env.auto; a != nil {
+			a.began = s.env.began
+		}
 		if s.env.began {
 			s.env.tick(e)
 		}

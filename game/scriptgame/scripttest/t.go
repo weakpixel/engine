@@ -11,7 +11,7 @@ import (
 
 	"github.com/weakpixel/engine/game/scriptgame"
 	"github.com/weakpixel/engine/goscript"
-	"github.com/weakpixel/engine/input"
+	"github.com/weakpixel/engine/internal/controls"
 	"github.com/weakpixel/engine/runtime/script"
 )
 
@@ -267,7 +267,7 @@ func player(t hand, c *goscript.Call) error {
 	if err != nil {
 		return err
 	}
-	if n := t.m.input.router.Players(); i < 0 || int(i) >= n {
+	if n := t.m.input.Players(); i < 0 || int(i) >= n {
 		return fmt.Errorf("no player %d: the game has %d, counted from 0", i, n)
 	}
 	c.Return(goscript.HostValue(t.m.playerType, &hand{t.testT, int(i)}))
@@ -279,12 +279,7 @@ func press(t hand, c *goscript.Call) error {
 	if err != nil {
 		return err
 	}
-	h, err := t.m.input.action(t.player, name, 1, 0)
-	if err != nil {
-		return err
-	}
-	t.m.input.pressed = append(t.m.input.pressed, h)
-	return nil
+	return needTick(t.m.input.Press(t.player, name))
 }
 
 func hold(t hand, c *goscript.Call) error {
@@ -292,29 +287,19 @@ func hold(t hand, c *goscript.Call) error {
 	if err != nil {
 		return err
 	}
-	var x, y float32
-	v := c.Arg(2)
-	if b, ok := v.AsBool(); ok {
-		if b {
-			x = 1
-		}
-	} else if n, ok := v.Number(); ok {
-		x = float32(n)
-	} else if d, ok := script.AsVec2(v); ok {
-		x, y = d.X, d.Y
-	} else {
-		return fmt.Errorf("the value is %s, not true, false, a number or a Vec2", v)
-	}
-	if !(x >= -1 && x <= 1 && y >= -1 && y <= 1) {
-		return fmt.Errorf("the value %s is not in -1 to 1", v)
-	}
-	h, err := t.m.input.action(t.player, name, x, y)
+	x, y, err := script.AsControl(c.Arg(2))
 	if err != nil {
 		return err
 	}
-	t.m.input.release(t.player, name)
-	t.m.input.held = append(t.m.input.held, h)
-	return nil
+	return needTick(t.m.input.Hold(t.player, name, x, y))
+}
+
+// needTick adds what to do to the error of a control before the first tick.
+func needTick(err error) error {
+	if errors.Is(err, controls.ErrNoTick) {
+		return fmt.Errorf("%w: call t.Start or t.Step first", err)
+	}
+	return err
 }
 
 func release(t hand, c *goscript.Call) error {
@@ -322,11 +307,7 @@ func release(t hand, c *goscript.Call) error {
 	if err != nil {
 		return err
 	}
-	if _, err := t.m.input.lookup(name); err != nil {
-		return err
-	}
-	t.m.input.release(t.player, name)
-	return nil
+	return t.m.input.Release(t.player, name)
 }
 
 func key(t hand, c *goscript.Call) error {
@@ -338,16 +319,7 @@ func key(t hand, c *goscript.Call) error {
 	if err != nil {
 		return err
 	}
-	k, ok := input.ParseKey(name)
-	if !ok {
-		return fmt.Errorf("no key %q; keys are named like Space, A and ArrowUp", name)
-	}
-	name = "key " + name // apart from an action of the same name
-	t.m.input.release(0, name)
-	if down {
-		t.m.input.held = append(t.m.input.held, held{name: name, values: []input.ControlValue{{Control: input.KeyControl(k), Value: 1}}})
-	}
-	return nil
+	return t.m.input.Key(name, down)
 }
 
 func object(t hand, c *goscript.Call) error {

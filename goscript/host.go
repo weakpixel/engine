@@ -3,6 +3,8 @@ package goscript
 import (
 	"fmt"
 	"go/token"
+	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"unicode"
@@ -329,6 +331,32 @@ func NewEnv() *Env {
 		hooks:      map[string]map[string][]ValueType{},
 		docs:       map[string]string{},
 	}
+}
+
+// Extend returns an Env with everything e has now, for a script that gets
+// names of its own: what is added to the result is not in e, and what is added
+// to e later is not in the result. The types are shared, so Programs of both
+// run on one VM and exchange values.
+func (e *Env) Extend() *Env {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	x := &Env{
+		funcs:       maps.Clone(e.funcs),
+		namespaces:  maps.Clone(e.namespaces),
+		types:       maps.Clone(e.types),
+		groups:      maps.Clone(e.groups),
+		globals:     maps.Clone(e.globals),
+		unnamed:     slices.Clone(e.unnamed),
+		importer:    e.importer,
+		sigs:        maps.Clone(e.sigs),
+		hooks:       map[string]map[string][]ValueType{},
+		prefixHooks: slices.Clone(e.prefixHooks),
+		docs:        maps.Clone(e.docs),
+	}
+	for pkg, hooks := range e.hooks {
+		x.hooks[pkg] = maps.Clone(hooks)
+	}
+	return x
 }
 
 // cutName splits a host name at its last dot: "comp.Transform" into

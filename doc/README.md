@@ -31,7 +31,7 @@ For a game in Go, read [getting started with a Go game](guide/engine/getting-sta
 | Topic | Pages |
 | --- | --- |
 | The engine | [Map of the engine pages](guide/engine/README.md): games, levels, movement, graphics, sound, input, assets |
-| Scripts | [The goscript language](guide/engine/goscript.md), [scripting the engine](guide/engine/scripting.md), [API reference](guide/engine/goscript-api.md), [`game.gs`](guide/engine/script-games.md), [`game.json`](guide/engine/game-config.md), [tests](guide/engine/script-tests.md) |
+| Scripts | [The goscript language](guide/engine/goscript.md), [scripting the engine](guide/engine/scripting.md), [API reference](guide/engine/goscript-api.md), [`game.gs`](guide/engine/script-games.md), [`game.json`](guide/engine/game-config.md), [tests](guide/engine/script-tests.md), [a script from outside](guide/engine/script-from-outside.md) |
 | Components in Go | [Game Objects](guide/god/api-game-object.md): the `+game:*` markers and the generated views |
 | The JSON of worlds and prefabs | [Game Object Definition (GOD)](guide/god/game-object-definition.md): component keys, the GOD files, loading and saving entities |
 | Building blocks for the editor | [Features and presets](guide/god/features.md) |
