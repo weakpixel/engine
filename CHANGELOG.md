@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.6](https://github.com/weakpixel/engine/compare/v0.7.5...v0.7.6) (2027-01-02)
+
+
+### Features
+
+* steady pixel art while the camera moves zoomed out, with pixelSnap in game.json ([#219](https://github.com/weakpixel/engine/issues/219)) ([5fa9573](https://github.com/weakpixel/engine/commit/5fa9573a9d75e79043fd6c30b9605fc05bcd67d2))
+
 ## [0.7.5](https://github.com/weakpixel/engine/compare/v0.7.4...v0.7.5) (2027-01-02)
 
 
