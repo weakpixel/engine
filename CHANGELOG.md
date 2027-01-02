@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.7.5](https://github.com/weakpixel/engine/compare/v0.7.4...v0.7.5) (2027-01-02)
+
+
+### Features
+
+* **editor:** clear, labeled camera gizmos and camera zones that are easy to move ([#217](https://github.com/weakpixel/engine/issues/217)) ([337cab8](https://github.com/weakpixel/engine/commit/337cab820b4aa3b1614968940554a3e5840ad012))
+* look-ahead, dead zone, smoothing and zoom modes in camera zones ([#215](https://github.com/weakpixel/engine/issues/215)) ([06c555e](https://github.com/weakpixel/engine/commit/06c555e29d7f220fa49b19198107337bfa4131b0))
+* scripts and Go code know which camera zone the camera is in ([#218](https://github.com/weakpixel/engine/issues/218)) ([1014f8d](https://github.com/weakpixel/engine/commit/1014f8dc0e876efdc34fa1ac363b0ee14c220810))
+
 ## [0.7.4](https://github.com/weakpixel/engine/compare/v0.7.3...v0.7.4) (2027-01-01)
 
 
