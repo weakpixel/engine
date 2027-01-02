@@ -294,6 +294,8 @@ func (s *schemaBuilder) schemaOf(t types.Type) *god.TypeSchema {
 		if named, ok := t.(*types.Named); ok && out.Type == "integer" && s.l.isEnum(named) && validEnum(named) {
 			out.XEnum = s.l.enumValues(named)
 			out.XEnumOpen = s.l.isOpenEnum(named)
+		} else if ok && isString(named) && s.l.isEnum(named) {
+			out.XValues = s.l.stringValues(named)
 		}
 		return out
 	case *types.Struct:

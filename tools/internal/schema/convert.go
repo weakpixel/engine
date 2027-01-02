@@ -85,6 +85,17 @@ func toJSONSchema(s *god.TypeSchema, patch bool) map[string]any {
 		}
 		out["enum"], out["enumDescriptions"] = values, docs
 	}
+	if len(s.XValues) > 0 {
+		// The engine loads any string, so this is stricter: it marks typos.
+		values, docs := []any{""}, []string{"empty"}
+		for _, v := range s.XValues {
+			values, docs = append(values, v.Value), append(docs, v.Doc)
+		}
+		if s.Nullable {
+			values, docs = append(values, nil), append(docs, "null")
+		}
+		out["enum"], out["enumDescriptions"] = values, docs
+	}
 	if len(s.Properties) > 0 {
 		props := make(map[string]any, len(s.Properties))
 		for name, p := range s.Properties {

@@ -1,9 +1,9 @@
 package diag
 
-// rule: +game:enum requires an integer type.
+// rule: +game:enum requires an integer or string type.
 //
 // +game:enum
-type EnumString string
+type EnumFloat float64
 
 // rule: +game:enum needs exported constants.
 //

@@ -259,6 +259,7 @@ A subset of OpenAPI v3 / JSON Schema, same keywords and meaning, plus the `x-` e
 | `x-runtime` | any property | Runtime state, see [Runtime fields](#runtime-fields). `Validate` rejects the property in input. |
 | `x-enum` | integer | The named values of a `+game:enum` type, `[{"value": 0, "name": "EmitPoint", "doc": "..."}, ...]` sorted by value, see [Enums](#enums). `Validate` accepts only these values unless `x-enum-open` is true. |
 | `x-enum-open` | integer with `x-enum` | The `x-enum` values are editor suggestions for an open `+game:enum:open=true` type. `Validate` still checks the integer's type and bounds, but accepts values not listed in `x-enum`. |
+| `x-values` | string | The values of a `+game:enum` string type, `[{"value": "smooth", "doc": "..."}, ...]` in the order of their declaration, see [String enums](#string-enums). `""` is always a value and not listed. `Validate` does not check them. |
 
 ### Colors
 
@@ -382,8 +383,8 @@ shape or mode. An ordinary `+game:enum` remains closed. Generator errors:
 
 | Problem | Message |
 |---|---|
-| Not an integer type | `<pkg>.<Type>: +game:enum requires a named integer type, got <type>` |
-| Alias or generic type | `<pkg>.<Type>: +game:enum requires a named, non-generic integer type` |
+| Neither an integer nor a string type | `<pkg>.<Type>: +game:enum requires a named integer or string type, got <type>` |
+| Alias or generic type | `<pkg>.<Type>: +game:enum requires a named, non-generic integer or string type` |
 | No exported constants | `<pkg>.<Type>: +game:enum has no exported constants of type <Type>` |
 | No constant with value 0 | `<pkg>.<Type>: +game:enum has no constant with value 0; the zero value would not validate` |
 | Two constants with one value | `<pkg>.<Type>: +game:enum constants <A> and <B> have the same value <n>` (make one unexported if it must stay) |
@@ -392,6 +393,38 @@ shape or mode. An ordinary `+game:enum` remains closed. Generator errors:
 
 Zero must be a member because a zero-valued component (a new entity, an added component)
 must serialize and validate.
+
+#### String enums
+
+On a named string type, `+game:enum` lists the values for editors, as `x-values`:
+
+```go
+// +game:enum
+type FollowMode string
+
+const (
+    // FollowSmooth eases toward the target.
+    FollowSmooth FollowMode = "smooth"
+    FollowStatic FollowMode = "static" // FollowStatic stands still.
+)
+```
+
+```json
+"Mode": { "type": "string", "x-values": [ { "value": "smooth", "doc": "FollowSmooth eases toward the target." },
+                                          { "value": "static", "doc": "FollowStatic stands still." } ] }
+```
+
+The members are those of an integer enum, but in the order of their declaration, and the JSON value is the string.
+The empty string is always a value and not listed; the field's doc says what it means.
+`Validate` accepts any string, so a file with a value that only a newer version of the component knows still loads: the component's code checks the value and reports it.
+`wpix schema` lists the values as `enum`, so a text editor marks a typo.
+
+| Problem | Message |
+|---|---|
+| No exported constants | `<pkg>.<Type>: +game:enum has no exported constants of type <Type>` |
+| Two constants with one value | `<pkg>.<Type>: +game:enum constants <A> and <B> have the same value "<value>"` |
+| `:open=true` | `<pkg>.<Type>: +game:enum:open is for integer types; the values of a string type are never validated` |
+| Custom JSON | `<pkg>.<Type>: +game:enum on a type with MarshalJSON or MarshalText; its wire value is not the string` |
 
 ### Defaults
 
@@ -508,10 +541,10 @@ Wrong hints fail `wpix gen` with the field's file and line: a bound or step that
 
 ### Documentation fields
 
-`doc` (of components, features, presets and `x-enum` members), `goType` and `description` exist for `wpix doc` (see
+`doc` (of components, features, presets and the members of `x-enum` and `x-values`), `goType` and `description` exist for `wpix doc` (see
 [api-game-object.md](api-game-object.md#documentation)). They are **not part of the
 runtime**: the generated `zz__gen.go` does not contain them (the schemas compiled into it have
-every `description` and `x-enum` `doc` removed), and `RegisterComponent` ignores them
+every `description` and the `doc` of `x-enum` and `x-values` removed), and `RegisterComponent` ignores them
 when it compares two definitions. Exception: a component's `goType` is in the generated code (the editor protocol sends it), and `RegisterComponent` compares it. The text is `ast.CommentGroup.Text()` with the `+game:*` marker lines removed
 and the result trimmed; a leading `Name ` is kept as written.
 

@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"go/types"
+	"slices"
 	"testing"
 )
 
@@ -58,5 +59,37 @@ func TestConsts(t *testing.T) {
 	}
 	if c := Consts(types.Universe.Lookup("error").Type().(*types.Named)); c != nil {
 		t.Errorf("a type without a package has no constants, got %v", c)
+	}
+}
+
+func TestStringConsts(t *testing.T) {
+	const src = `package p
+
+type Mood string
+
+const (
+	Happy Mood = "happy"
+	Angry Mood = "angry"
+	hidden Mood = "hidden"
+	Glad       = Happy
+)
+
+const Other string = "other"
+`
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "p.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pkg, err := (&types.Config{Importer: importer.Default()}).Check("p", fset, []*ast.File{f}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range StringConsts(pkg.Scope().Lookup("Mood").Type().(*types.Named)) {
+		got = append(got, c.Obj.Name()+"="+c.Value)
+	}
+	if want := []string{"Happy=happy", "Angry=angry", "Glad=happy"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }

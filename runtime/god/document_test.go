@@ -49,14 +49,15 @@ func TestWithoutDescriptions(t *testing.T) {
 			"A": {Type: "array", Description: "a", Items: &TypeSchema{Type: "string", Description: "item"}},
 			"B": {Type: "object", AdditionalProperties: &TypeSchema{Type: "integer", Description: "v"}},
 			"C": {Type: "integer", XEnum: []EnumValue{{Value: 0, Name: "Zero", Doc: "none"}}},
+			"D": {Type: "string", XValues: []StringValue{{Value: "calm", Doc: "still"}}},
 		},
 	}
 	got, _ := json.Marshal(s.WithoutDescriptions())
-	want := `{"type":"object","properties":{"A":{"type":"array","items":{"type":"string"}},"B":{"type":"object","additionalProperties":{"type":"integer"}},"C":{"type":"integer","x-enum":[{"value":0,"name":"Zero"}]}}}`
+	want := `{"type":"object","properties":{"A":{"type":"array","items":{"type":"string"}},"B":{"type":"object","additionalProperties":{"type":"integer"}},"C":{"type":"integer","x-enum":[{"value":0,"name":"Zero"}]},"D":{"type":"string","x-values":[{"value":"calm"}]}}}`
 	if string(got) != want {
 		t.Fatalf("got %s", got)
 	}
-	if s.Description != "root" || s.Properties["A"].Description != "a" || s.Properties["C"].XEnum[0].Doc != "none" {
+	if s.Description != "root" || s.Properties["A"].Description != "a" || s.Properties["C"].XEnum[0].Doc != "none" || s.Properties["D"].XValues[0].Doc != "still" {
 		t.Fatal("receiver was modified")
 	}
 	if (*TypeSchema)(nil).WithoutDescriptions() != nil {

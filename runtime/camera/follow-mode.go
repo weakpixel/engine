@@ -16,6 +16,8 @@ import "fmt"
 //
 // The zero value "" means FollowDefault. Values are plain strings so they
 // read well in config files and logs.
+//
+// +game:enum
 type FollowMode string
 
 // The follow modes.
@@ -53,6 +55,15 @@ func (m FollowMode) String() string {
 // Check panics with `camera: unknown follow mode "x"` unless m is one of
 // the FollowMode constants or the zero value.
 func (m FollowMode) Check() { m.preset() }
+
+// known reports whether m is one of the constants or the zero value.
+func (m FollowMode) known() bool {
+	switch m {
+	case "", FollowDefault, FollowSmooth, FollowDeadZone, FollowSpring, FollowLookAhead, FollowStatic:
+		return true
+	}
+	return false
+}
 
 // motion is how the follow position moves toward the shaped goal.
 type motion uint8

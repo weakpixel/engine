@@ -10,6 +10,8 @@ import (
 // locked axis the camera sits at the center of [Rig.Bounds] on that axis
 // (or, with zero Bounds, keeps the position it has). The zero value "" means
 // AxesBoth. Values are plain strings so they read well in config files.
+//
+// +game:enum
 type FollowAxes string
 
 // The follow axes.
@@ -33,12 +35,13 @@ func (a FollowAxes) String() string {
 // Check panics with `camera: unknown follow axes "x"` unless a is one of
 // the FollowAxes constants or the zero value.
 func (a FollowAxes) Check() {
-	switch a {
-	case "", AxesBoth, AxesX, AxesY:
-		return
+	if !a.known() {
+		panic(fmt.Sprintf("camera: unknown follow axes %q", string(a)))
 	}
-	panic(fmt.Sprintf("camera: unknown follow axes %q", string(a)))
 }
+
+// known reports whether a is one of the constants or the zero value.
+func (a FollowAxes) known() bool { return a == "" || a == AxesBoth || a == AxesX || a == AxesY }
 
 // locks reports which axes are locked.
 func (a FollowAxes) locks() (x, y bool) { return a == AxesY, a == AxesX }

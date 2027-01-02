@@ -9,6 +9,8 @@ import (
 
 // ZoomMode selects how the rig sets Camera.Zoom. The zero value "" means
 // ZoomManual. Values are plain strings so they read well in config files.
+//
+// +game:enum
 type ZoomMode string
 
 // The zoom modes.
@@ -48,15 +50,21 @@ type Zoom struct {
 // and with `camera: fixed zoom needs a positive Value` for ZoomFixed with a
 // Value of zero or less.
 func (z Zoom) Check() {
-	switch z.Mode {
-	case "", ZoomManual, ZoomFit, ZoomFill, ZoomFitWidth, ZoomFitHeight:
-	case ZoomFixed:
-		if z.Value <= 0 {
-			panic("camera: fixed zoom needs a positive Value")
-		}
-	default:
+	if !z.Mode.known() {
 		panic(fmt.Sprintf("camera: unknown zoom mode %q", string(z.Mode)))
 	}
+	if z.Mode == ZoomFixed && z.Value <= 0 {
+		panic("camera: fixed zoom needs a positive Value")
+	}
+}
+
+// known reports whether m is one of the constants or the zero value.
+func (m ZoomMode) known() bool {
+	switch m {
+	case "", ZoomManual, ZoomFixed, ZoomFit, ZoomFill, ZoomFitWidth, ZoomFitHeight:
+		return true
+	}
+	return false
 }
 
 // For returns the zoom the policy asks for with the world rectangle

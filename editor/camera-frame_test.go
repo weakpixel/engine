@@ -146,6 +146,25 @@ func TestStaticCameraOnlyInItsMode(t *testing.T) {
 	}
 }
 
+// TestCameraZoneFrameFits: the frame of a zone with a fit mode shows what the
+// zone fits, not the room's zoom.
+func TestCameraZoneFrameFits(t *testing.T) {
+	f := staticRoom(t, `{"mode":"smooth"}`, `{"id":"zone","layer":"back","components":{"CameraZone":{}}}`)
+	area := gfx.Rect{Max: gfx.Vec2{X: 24, Y: 16}}
+	width := func(z camera.Zone) float32 {
+		z.Size = area.Max
+		frame, ok := f.s.zoneFrame(z, area)
+		if !ok {
+			t.Fatalf("no frame for %+v", z)
+		}
+		return frame.Size().X
+	}
+	fit, twice := width(camera.Zone{ZoomMode: camera.ZoomFit}), width(camera.Zone{Zoom: 2})
+	if fit == twice || fit < area.Max.X {
+		t.Errorf("the fitting frame is %v wide, a zoom of 2 shows %v, the zone is %v", fit, twice, area.Max.X)
+	}
+}
+
 // TestCameraZoneResize: a zone has the knobs of a collider, and the frame of
 // a selected zone is one game screen in its middle.
 func TestCameraZoneResize(t *testing.T) {

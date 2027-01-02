@@ -9,6 +9,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/weakpixel/engine/runtime/god"
@@ -258,12 +259,23 @@ func typeString(s *god.TypeSchema) string {
 			names[i] = e.Name
 		}
 		return "enum (" + strings.Join(names, ", ") + ")" // an integer in JSON
+	case len(s.XValues) > 0:
+		return "string (" + strings.Join(stringValues(s), ", ") + ")"
 	case s.Format == "asset" && s.XAsset != "":
 		return "asset (" + s.XAsset + ")" // a string key in JSON, a handle at runtime
 	case s.Format != "":
 		return s.Type + " (" + s.Format + ")"
 	}
 	return s.Type
+}
+
+// stringValues are the x-values of s, quoted.
+func stringValues(s *god.TypeSchema) []string {
+	out := make([]string, len(s.XValues))
+	for i, v := range s.XValues {
+		out[i] = strconv.Quote(v.Value)
+	}
+	return out
 }
 
 // enumOf returns the x-enum members of a property, its array items or its

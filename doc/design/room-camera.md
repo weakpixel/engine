@@ -16,6 +16,10 @@ The fields and the behavior are in the [camera guide](../guide/engine/camera.md)
   The block is not an object because the engine must read it before the room spawns; a zone matters only once the hero is there.
 - **The engine applies zones, not the director** (`game/camera-zone.go`), so a room loaded alone and Play in the editor behave the same.
   A zone belongs to the room its center is in, which needs no record of which room spawned it and works for a zone a script spawned.
+- **A zone has every setting of the room's camera block that is about a place,** as flat fields, so the Inspector and scripts treat them like other component fields.
+  An empty field inherits: 0 for a number, and for a stage the empty value next to `on` and `off`, because a `bool` could not say "as in the room".
+  `blend` and the teleport distance stay with the room: entering has its own `Time`, and a teleport is about the target.
+- **The fixed texts of a zone are string enums** (`x-values` in the GOD schema), so an editor offers them as a choice without a list of its own.
 - **The camera glides into a zone** (`Rig.Glide`) instead of easing by `blend`, because the follow modes ease in different ways and the zoom has to arrive with the position.
   A snap or a slide that waits for the same tick wins.
 - **Camera settings have one order:** the game, the world, the room, the zone, the script (`SetCameraFollow`).

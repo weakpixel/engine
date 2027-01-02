@@ -150,6 +150,36 @@ func TestCameraZoneFields(t *testing.T) {
 	}
 }
 
+// TestCameraZoneZoom: a fit mode fits the zone, or the room if the zone is
+// Free, and the room's own zoom is back outside.
+func TestCameraZoneZoom(t *testing.T) {
+	for _, tc := range []struct {
+		name, zone string
+		zoom       float32
+	}{
+		// The screen is 100 by 50, the zone 200 by 100, the room 1000 by 400.
+		{"the room's", ``, 2},
+		{"a Zoom alone is fixed", `,"Zoom":3`, 3},
+		{"fixed", `,"ZoomMode":"fixed","Zoom":3`, 3},
+		{"whole", `,"Zoom":3.7,"WholeZoom":true`, 3},
+		{"fit the zone", `,"ZoomMode":"fit","Zoom":3`, 0.5},
+		{"fit the room", `,"ZoomMode":"fit","Free":true`, 0.1},
+		{"fill the room", `,"ZoomMode":"fill","Free":true`, 0.125},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newZoneStage(t, Config{}, `{"zoom":{"mode":"fixed","value":2}}`, gfx.Vec2{X: 500, Y: 150}, arena(`,"Time":-1`+tc.zone))
+			if z := s.Camera().Zoom; z != tc.zoom {
+				t.Errorf("zoom %v, want %v", z, tc.zoom)
+			}
+			s.walk(t, 50, 50)
+			s.ticks(t, 2)
+			if z := s.Camera().Zoom; z != 2 {
+				t.Errorf("zoom %v outside, want the room's 2", z)
+			}
+		})
+	}
+}
+
 func TestCameraZonePicks(t *testing.T) {
 	zone := func(id, pos, size, more string) string {
 		return zoneJSON(id, pos, `"Time":-1,"Size":`+size+more)
@@ -185,8 +215,8 @@ func TestCameraZonePicks(t *testing.T) {
 		}
 	}
 	s.ticks(t, 2)
-	if len(s.errors) != 2 || !strings.Contains(s.errors[0].Error(), `unknown Mode "orbit"`) || !strings.Contains(s.errors[1].Error(), `unknown Axes "z"`) {
-		t.Errorf("errors %v, want one for the mode and one for the axes", s.errors)
+	if len(s.errors) != 1 || !strings.Contains(s.errors[0].Error(), `unknown Mode "orbit"`) || !strings.Contains(s.errors[0].Error(), `unknown Axes "z"`) {
+		t.Errorf("errors %v, want one with the mode and the axes", s.errors)
 	}
 }
 
@@ -280,7 +310,7 @@ func TestCameraZoneOff(t *testing.T) {
 }
 
 func TestCameraZoneAllocs(t *testing.T) {
-	s := newZoneStage(t, Config{}, `{}`, gfx.Vec2{X: 500, Y: 150}, arena(`,"Zoom":2`))
+	s := newZoneStage(t, Config{}, `{}`, gfx.Vec2{X: 500, Y: 150}, arena(`,"Zoom":2,"Mode":"spring","SpringDamping":0.5,"DeadZone":"on","LookAhead":"on","LookAheadDistance":20`))
 	s.ticks(t, 40)
 	if n := testing.AllocsPerRun(50, func() { s.Update() }); n != 0 {
 		t.Errorf("a tick inside a zone allocates %v times", n)
