@@ -160,7 +160,51 @@ The last rows are the [stages](#modes) of the follow camera with the units of th
 - **`Camera.Zoom`** of a game that sets the zoom itself is back after a zone with a zoom of its own.
 - **Mistakes.** A zone with an unknown value, such as a `Mode` that does not exist, a `fixed` zoom mode without a `Zoom` or a negative number is ignored and reported once to `Config.OnAssetError`.
 
-The engine applies zones right before the follow camera, for a room of a world with or without the room director. `Config.NoRoomCamera` turns them off. Without `game.Engine`, `Zone.Rect` and `Zone.Over(settings, area)` are the parts to build on, and `System.Followed()` is the target's position.
+The engine applies zones right before the follow camera, for a room of a world with or without the room director. `Config.NoRoomCamera` turns them off. Without `game.Engine`, `Zone.Rect` and `Zone.Over(settings, area)` are the parts to build on, `System.Followed()` is the target's position and `System.FollowedEntity()` the target.
+
+### Which zone the camera is in
+
+A game can ask for the zone and hear of a change, for example to sound an alarm or to close a door. It gets the camera's own choice, with the priority and the 4 units at the edge.
+
+| | Scripts | Go |
+| --- | --- | --- |
+| The zone now | `camera.Zone()`, nil for none | `Engine.CameraZone()` returns the zone and the target, the zero `Entity` for none |
+| The camera goes in | `ZoneEnter(self, other)` of a [behavior](scripting.md#behaviors) | the event `camera.ZoneEntered{Zone, Target}` |
+| The camera goes out | `ZoneLeave(self, other)` of a behavior | the event `camera.ZoneLeft{Zone, Target}` |
+
+A behavior on the zone closes the door that its parameter names. The door's `Collider` starts as a `Sensor`, which lets the hero through:
+
+```go
+package behavior
+
+var Door Entity
+var Alarm Sound
+
+func ZoneEnter(self, hero) {
+	Door.Collider.Sensor = false
+	sound.Play(Alarm)
+}
+
+func ZoneLeave(self, hero) { Door.Collider.Sensor = true }
+```
+
+Both functions run on the zone, with the followed entity as `other`, and on the followed entity, with the zone. In Go, read the events with a [`system.EventReader`](https://github.com/weakpixel/ecs/blob/main/doc/api-systems.md#events):
+
+```go
+entered := system.NewEventReader[camera.ZoneEntered](e.World())
+e.AddSystem(game.StageSimulate, "boss music", func(ctx *game.Context) {
+	for ev := range entered.Read() {
+		startMusic(ev.Zone)
+	}
+})
+```
+
+- **One tick later.** The engine picks the zone right before the camera moves, after `Simulate`. A script or a system in `Simulate` gets the answer of the tick before.
+- **From one zone into another** is a leave and then an enter. A zone that moves or changes its settings sends nothing.
+- **The target of the leave** is the one of the enter. If the camera follows another entity in the meantime that is in the same zone, nothing is sent.
+- **A transition** holds `Simulate`, and its events may be over when the game goes on. The behavior functions run then all the same. A Go system compares `Engine.CameraZone()` with the zone it knows.
+- **A zone that is gone,** because its room was unloaded or something despawned it, gets no `ZoneLeave` itself, only `Despawn`. The followed entity gets it, with a dead zone: check `world.Alive(zone)` before reading a component.
+- **Without the camera.** For an area that has nothing to do with the camera, use a [sensor](collision.md) instead.
 
 ## Following one axis
 

@@ -6,6 +6,7 @@ import (
 	"testing/fstest"
 
 	"github.com/weakpixel/ecs"
+	"github.com/weakpixel/ecs/system"
 	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/input"
@@ -388,4 +389,62 @@ func TestSetCameraFollow(t *testing.T) {
 	if s.CameraBase().Mode != camera.FollowSpring {
 		t.Error("the base is still held after the reset")
 	}
+}
+
+// TestCameraZoneEvents: CameraZone and the events follow the camera's own
+// choice of a zone, and a change that keeps the zone sends nothing.
+func TestCameraZoneEvents(t *testing.T) {
+	s := newZoneStage(t, Config{}, `{}`, gfx.Vec2{X: 50, Y: 50},
+		arena(`,"Time":-1`), zoneJSON("pit", `{"X":550,"Y":100}`, `"Time":-1,"Priority":1,"Size":{"X":200,"Y":100}`))
+	entered := system.NewEventReader[camera.ZoneEntered](s.World())
+	left := system.NewEventReader[camera.ZoneLeft](s.World())
+	arena, pit := objectOf(t, s.hall, "arena"), objectOf(t, s.hall, "pit")
+	none := ecs.Entity{}
+	check := func(when string, zone, wantLeft, wantEntered ecs.Entity) {
+		t.Helper()
+		target := s.hero
+		if zone == none {
+			target = none
+		}
+		if z, tg := s.CameraZone(); z != zone || tg != target {
+			t.Errorf("%s: CameraZone %v, %v, want %v, %v", when, z, tg, zone, target)
+		}
+		var out, in ecs.Entity
+		for ev := range left.Read() {
+			if out != none || ev.Target != s.hero {
+				t.Errorf("%s: left %+v", when, ev)
+			}
+			out = ev.Zone
+		}
+		for ev := range entered.Read() {
+			if in != none || ev.Target != s.hero {
+				t.Errorf("%s: entered %+v", when, ev)
+			}
+			in = ev.Zone
+		}
+		if out != wantLeft || in != wantEntered {
+			t.Errorf("%s: left %v and entered %v, want %v and %v", when, out, in, wantLeft, wantEntered)
+		}
+	}
+	check("outside", none, none, none)
+	s.walk(t, 500, 150)
+	check("into the arena", arena, none, arena)
+	s.walk(t, 398, 150)
+	check("on its edge", arena, none, none)
+	s.walk(t, 410, 150)
+	ecs.GetComp[camera.Zone](s.World(), arena).Zoom = 2
+	s.ApplyRoomCamera(s.hall)
+	s.ticks(t, 1)
+	check("a new zoom and the room again", arena, none, none)
+	s.walk(t, 560, 150)
+	check("into the pit", pit, arena, pit)
+	s.World().DeleteEntity(pit)
+	if z, _ := s.CameraZone(); z != none {
+		t.Errorf("CameraZone is the deleted %v", z)
+	}
+	s.ticks(t, 1)
+	check("the pit is gone", arena, pit, arena)
+	s.UnloadRoom(s.hall)
+	s.ticks(t, 1)
+	check("the room is gone", none, arena, none)
 }

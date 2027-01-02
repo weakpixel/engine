@@ -243,6 +243,14 @@ camera.ViewSize returns the width and height of the world the camera shows, in w
 camera.ViewSize() Vec2
 ```
 
+### `camera.Zone`
+
+camera.Zone returns the camera zone the camera is in, an entity with a CameraZone, or nil. It is the zone of the camera's last move, so during Simulate the one of the tick before.
+
+```text
+camera.Zone() Entity
+```
+
 ### `camera.Zoom`
 
 camera.Zoom returns the zoom, world units to pixels.

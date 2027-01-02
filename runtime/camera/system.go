@@ -79,7 +79,7 @@ func (s *System) follow(dt float32) bool {
 	// The rotation is the game's: only the change of the shake angle is
 	// applied, with or without a target.
 	s.cam.Rotation += angle - r.shake.angle
-	target, tr, ok := s.pick()
+	_, target, tr, ok := s.pick()
 	// The static mode moves the camera with or without a target.
 	static := r.Mode == FollowStatic
 	if !ok && !static {
@@ -201,27 +201,34 @@ func (s *System) place(p, off gfx.Vec2) gfx.Vec2 {
 // the target the camera follows, as it is now, and false without a target. In
 // the static mode it is the one the camera would follow.
 func (s *System) Followed() (gfx.Vec2, bool) {
-	_, tr, ok := s.pick()
+	_, _, tr, ok := s.pick()
 	return tr.Pos, ok
 }
 
-// pick returns the target with the highest Priority, ties going to the
-// lowest entity ID, and its transform, copied.
-func (s *System) pick() (Target, gfx.Transform, bool) {
+// FollowedEntity returns the entity of [System.Followed], and false without a
+// target.
+func (s *System) FollowedEntity() (ecs.Entity, bool) {
+	en, _, _, ok := s.pick()
+	return en, ok
+}
+
+// pick returns the entity of the target with the highest Priority, ties going
+// to the lowest entity ID, with its target and transform, copied.
+func (s *System) pick() (ecs.Entity, Target, gfx.Transform, bool) {
 	var (
 		best   Target
 		bestTr gfx.Transform
-		bestID ecs.EntityID
+		bestEn ecs.Entity
 		found  bool
 	)
 	for e, c := range s.view.Each() {
 		t := *c.Comp1
-		if found && (t.Priority < best.Priority || t.Priority == best.Priority && e.ID > bestID) {
+		if found && (t.Priority < best.Priority || t.Priority == best.Priority && e.ID > bestEn.ID) {
 			continue
 		}
-		best, bestTr, bestID, found = t, *c.Comp2, e.ID, true
+		best, bestTr, bestEn, found = t, *c.Comp2, e, true
 	}
-	return best, bestTr, found
+	return bestEn, best, bestTr, found
 }
 
 // clamp applies the eased limits (Rig.Reach or Rig.Bounds, see Rig.Blend) to the view centered on p.

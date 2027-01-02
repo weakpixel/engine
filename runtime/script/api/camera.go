@@ -67,6 +67,16 @@ func cameraView(ctx *game.Context) xmath.Rect {
 	return xmath.RectCentered(ctx.Engine.Camera().Pos, cameraViewSize(ctx))
 }
 
+// cameraZone returns the camera zone the camera is in, an entity with a
+// CameraZone, or nil. It is the zone of the camera's last move, so during
+// Simulate the one of the tick before.
+//
+// +script:export:ns=camera,name=Zone
+func cameraZone(ctx *game.Context) ecs.Entity {
+	zone, _ := ctx.Engine.CameraZone()
+	return zone
+}
+
 // cameraResetFollow takes back everything SetFollow set.
 //
 // +script:export:ns=camera,name=ResetFollow
