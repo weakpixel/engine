@@ -38,6 +38,7 @@ func TestToJSONSchema(t *testing.T) {
 		Type: "object",
 		Properties: map[string]*god.TypeSchema{
 			"Kind":  {Type: "integer", Nullable: true, XEnum: []god.EnumValue{{Value: 0, Name: "Point", Doc: "one"}, {Value: 1, Name: "Ring"}}},
+			"Mood":  {Type: "string", XValues: []god.StringValue{{Value: "happy", Doc: "smiles"}, {Value: "angry"}}},
 			"Tmp":   {Type: "number", XRuntime: true},
 			"Image": {Type: "string", Format: "asset", XAsset: "sprite"},
 			"Any":   {PreserveUnknownFields: true},
@@ -51,6 +52,7 @@ func TestToJSONSchema(t *testing.T) {
 	"type": "object", "additionalProperties": false, "required": ["Inner", "Kind"],
 	"properties": {
 		"Kind": {"type": ["integer", "null"], "enum": [0, 1, null], "enumDescriptions": ["Point: one", "Ring", "null"]},
+		"Mood": {"type": "string", "enum": ["", "happy", "angry"], "enumDescriptions": ["empty", "smiles", ""]},
 		"Image": {"type": "string", "x-asset": "sprite"},
 		"Any": {},
 		"Tint": {"type": "string", "format": "color-hex", "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$"},

@@ -72,6 +72,7 @@ func shapeOf(s *TypeSchema) *TypeSchema {
 	out := *s.WithoutDescriptions()
 	out.Default, out.XEditor, out.XOrder, out.XRuntime = nil, nil, nil, false
 	out.XEnum = nil // enum names are tool data; the wire value stays the integer
+	out.XValues = nil
 	if s.Properties != nil {
 		out.Properties = make(map[string]*TypeSchema, len(s.Properties))
 		for name, p := range s.Properties {

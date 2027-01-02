@@ -76,6 +76,13 @@ type TypeSchema struct {
 	// type and bounds, but accepts values not listed in XEnum.
 	XEnumOpen bool `json:"x-enum-open,omitempty"`
 
+	// XValues lists the values of a string type marked +game:enum, in the order
+	// of their declaration, for tools such as the editor. The empty string is
+	// always a value and not listed: what it means is up to the field. Validate
+	// does not check them, so a file with a value that only another version of
+	// the component knows still loads, and the component's own code reports it.
+	XValues []StringValue `json:"x-values,omitempty"`
+
 	// GoType names a Go type with a custom JSON encoding (e.g. "time.Time"). Its
 	// wire shape is not described and not validated.
 	GoType string `json:"x-go-type,omitempty"`
@@ -169,8 +176,15 @@ type EnumValue struct {
 	Doc string `json:"doc,omitempty"`
 }
 
+// StringValue is one member of an x-values: a Go constant of the string type.
+type StringValue struct {
+	Value string `json:"value"`
+	// Doc is documentation text, like [EnumValue] Doc.
+	Doc string `json:"doc,omitempty"`
+}
+
 // WithoutDescriptions returns a deep copy of s with every Description (and
-// every EnumValue.Doc) removed.
+// every Doc of an EnumValue and a StringValue) removed.
 // Documentation is not part of a schema's identity, so the generator strips it
 // from the schemas it compiles into Go and RegisterComponent compares schemas
 // without it.
@@ -184,6 +198,12 @@ func (s *TypeSchema) WithoutDescriptions() *TypeSchema {
 		out.XEnum = make([]EnumValue, len(s.XEnum))
 		for i, e := range s.XEnum {
 			out.XEnum[i] = EnumValue{Value: e.Value, Name: e.Name}
+		}
+	}
+	if s.XValues != nil {
+		out.XValues = make([]StringValue, len(s.XValues))
+		for i, v := range s.XValues {
+			out.XValues[i] = StringValue{Value: v.Value}
 		}
 	}
 	if s.Properties != nil {

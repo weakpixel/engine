@@ -44,22 +44,141 @@
     },
     {
       "name": "CameraZone",
-      "doc": "Zone is a part of a room with a camera of its own: while the entity the\ncamera follows is inside, the view keeps to the zone and uses the zone's\nzoom and mode, and the camera glides in and out. The area is the rectangle\nfrom the entity's Transform.Pos (its top-left corner) with Size; rotation\nand scale are ignored. The engine applies zones to the [Rig]\n(game.Engine), see doc/guide/engine/camera.md#camera-zones.\n\nA zone counts in the room its center is in. Where zones overlap, the\nhighest Priority wins, then the smaller area, then the lower entity ID.",
+      "doc": "Zone is a part of a room with a camera of its own: while the entity the\ncamera follows is inside, the view keeps to the zone and uses the zone's\nsettings, and the camera glides in and out. An empty field, and a number of\n0, keeps what the room has. The area is the rectangle from the entity's\nTransform.Pos (its top-left corner) with Size; rotation and scale are\nignored. The engine applies zones to the [Rig]\n(game.Engine), see doc/guide/engine/camera.md#camera-zones.\n\nA zone counts in the room its center is in. Where zones overlap, the\nhighest Priority wins, then the smaller area, then the lower entity ID.",
       "goType": "github.com/weakpixel/engine/runtime/camera.Zone",
       "schema": {
         "type": "object",
         "properties": {
           "Axes": {
             "type": "string",
-            "description": "Axes is the axes the camera follows inside the zone: both, x or y.\nEmpty keeps the room's."
+            "description": "Axes is the axes the camera follows inside the zone: both, x or y.\nEmpty keeps the room's.",
+            "x-values": [
+              {
+                "value": "both",
+                "doc": "AxesBoth follows the target on both axes."
+              },
+              {
+                "value": "x",
+                "doc": "AxesX follows the target on X only; Y is locked."
+              },
+              {
+                "value": "y",
+                "doc": "AxesY follows the target on Y only; X is locked."
+              }
+            ]
+          },
+          "DeadZone": {
+            "type": "string",
+            "description": "DeadZone adds the dead zone to a mode without one, or takes the room's\naway.",
+            "x-values": [
+              {
+                "value": "on",
+                "doc": "the zone has the stage"
+              },
+              {
+                "value": "off",
+                "doc": "the zone does not have the stage"
+              }
+            ]
+          },
+          "DeadZoneSize": {
+            "type": "object",
+            "description": "DeadZoneSize is the width and height of the dead zone, in world units.\nBoth have to be above 0 to count.",
+            "properties": {
+              "X": {
+                "type": "number",
+                "format": "float"
+              },
+              "Y": {
+                "type": "number",
+                "format": "float"
+              }
+            },
+            "x-order": [
+              "X",
+              "Y"
+            ],
+            "x-editor": {
+              "min": 0,
+              "step": 1
+            }
           },
           "Free": {
             "type": "boolean",
             "description": "Free lets the view leave the zone: it stays inside the room, as\noutside of the zone. Without it the view stays inside the zone."
           },
+          "LookAhead": {
+            "type": "string",
+            "description": "LookAhead adds the look-ahead to a mode without one, or takes the\nroom's away.",
+            "x-values": [
+              {
+                "value": "on",
+                "doc": "the zone has the stage"
+              },
+              {
+                "value": "off",
+                "doc": "the zone does not have the stage"
+              }
+            ]
+          },
+          "LookAheadDistance": {
+            "type": "number",
+            "format": "float",
+            "description": "LookAheadDistance is how far the camera looks ahead, in world units.",
+            "x-editor": {
+              "min": 0,
+              "step": 1
+            }
+          },
+          "LookAheadMinSpeed": {
+            "type": "number",
+            "format": "float",
+            "description": "LookAheadMinSpeed is the speed of the target below which the camera\nlooks straight at it, in world units per second.",
+            "x-editor": {
+              "min": 0,
+              "step": 1,
+              "unit": "u/s"
+            }
+          },
+          "LookAheadTime": {
+            "type": "number",
+            "format": "float",
+            "description": "LookAheadTime is how long the look-ahead takes to shift, in seconds.",
+            "x-editor": {
+              "min": 0,
+              "step": 0.05,
+              "unit": "s"
+            }
+          },
           "Mode": {
             "type": "string",
-            "description": "Mode is the follow mode inside the zone: default, smooth, deadzone,\nspring, lookahead or static, which shows the zone's center. Empty keeps\nthe room's."
+            "description": "Mode is the follow mode inside the zone: default, smooth, deadzone,\nspring, lookahead or static, which shows the zone's center. Empty keeps\nthe room's.",
+            "x-values": [
+              {
+                "value": "default",
+                "doc": "FollowDefault puts the camera on the target every tick."
+              },
+              {
+                "value": "smooth",
+                "doc": "FollowSmooth eases toward the target, independent of the tick rate\n(Rig.Smooth)."
+              },
+              {
+                "value": "deadzone",
+                "doc": "FollowDeadZone leaves the camera still while the target moves inside\na rectangle around the view center, and pushes it along when the\ntarget reaches an edge (Rig.DeadZone)."
+              },
+              {
+                "value": "spring",
+                "doc": "FollowSpring follows with a damped spring, which can overshoot when\nunder-damped (Rig.Spring)."
+              },
+              {
+                "value": "lookahead",
+                "doc": "FollowLookAhead eases toward a point ahead of the target in its\ndirection of motion (Rig.LookAhead, Rig.Smooth)."
+              },
+              {
+                "value": "static",
+                "doc": "FollowStatic ignores the target: the camera stands on Rig.Anchor when\nRig.Anchored is set, else at the center of Rig.Bounds (a room's center\nfor a room), easing there over Rig.Blend. With neither, for zero Bounds it stays where it is. The rig moves the camera in\nthis mode with or without a Target; the shake still applies."
+              }
+            ]
           },
           "Priority": {
             "type": "integer",
@@ -86,6 +205,35 @@
               "Y"
             ]
           },
+          "SmoothTime": {
+            "type": "number",
+            "format": "float",
+            "description": "SmoothTime is the time constant of the smooth motion, in seconds.",
+            "x-editor": {
+              "min": 0,
+              "step": 0.05,
+              "unit": "s"
+            }
+          },
+          "SpringDamping": {
+            "type": "number",
+            "format": "float",
+            "description": "SpringDamping is the damping ratio of the spring: 1 does not overshoot,\nless does.",
+            "x-editor": {
+              "min": 0,
+              "step": 0.1
+            }
+          },
+          "SpringFrequency": {
+            "type": "number",
+            "format": "float",
+            "description": "SpringFrequency is the stiffness of the spring, in Hz.",
+            "x-editor": {
+              "min": 0,
+              "step": 0.5,
+              "unit": "Hz"
+            }
+          },
           "Time": {
             "type": "number",
             "format": "float",
@@ -95,24 +243,69 @@
               "unit": "s"
             }
           },
+          "WholeZoom": {
+            "type": "boolean",
+            "description": "WholeZoom rounds the zone's zoom down to a whole number, like\nZoom.Integer."
+          },
           "Zoom": {
             "type": "number",
             "format": "float",
-            "description": "Zoom is the zoom inside the zone. 0 keeps the room's.",
+            "description": "Zoom is the zoom of the fixed mode.",
             "x-editor": {
               "min": 0,
               "step": 0.25
             }
+          },
+          "ZoomMode": {
+            "type": "string",
+            "description": "ZoomMode is how the zone sets the zoom: fixed to Zoom; fit, fill,\nfit-width or fit-height to the size of the zone, or of the room if Free\nis set; or manual, which leaves the zoom to the game. Empty is fixed\nwith a Zoom above 0, and else keeps the room's.",
+            "x-values": [
+              {
+                "value": "manual",
+                "doc": "ZoomManual leaves Camera.Zoom to the game. It is the default."
+              },
+              {
+                "value": "fixed",
+                "doc": "ZoomFixed sets Zoom.Value."
+              },
+              {
+                "value": "fit",
+                "doc": "ZoomFit is the largest zoom that shows all of Rig.Bounds; the axis\nwith room to spare shows more than the bounds."
+              },
+              {
+                "value": "fill",
+                "doc": "ZoomFill is the smallest zoom at which Rig.Bounds covers the whole\nviewport; one axis of the bounds is cropped."
+              },
+              {
+                "value": "fit-width",
+                "doc": "ZoomFitWidth makes the width of Rig.Bounds fill the viewport."
+              },
+              {
+                "value": "fit-height",
+                "doc": "ZoomFitHeight makes the height of Rig.Bounds fill the viewport."
+              }
+            ]
           }
         },
         "x-order": [
           "Size",
           "Mode",
           "Axes",
+          "ZoomMode",
           "Zoom",
+          "WholeZoom",
           "Free",
           "Time",
-          "Priority"
+          "Priority",
+          "SmoothTime",
+          "SpringFrequency",
+          "SpringDamping",
+          "DeadZone",
+          "DeadZoneSize",
+          "LookAhead",
+          "LookAheadDistance",
+          "LookAheadTime",
+          "LookAheadMinSpeed"
         ]
       }
     }

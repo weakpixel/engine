@@ -38,6 +38,17 @@ const (
 	OpenCircle
 )
 
+// Mood is a string type with listed values, in this order.
+//
+// +game:enum
+type Mood string
+
+const (
+	// MoodWild shakes.
+	MoodWild Mood = "wild"
+	MoodCalm Mood = "calm" // MoodCalm stands still.
+)
+
 // Plain is an integer type without the marker; it stays a number.
 type Plain int
 
@@ -49,4 +60,6 @@ type Shape struct {
 	ByName map[string]Kind
 	Open   OpenKind
 	Size   Plain
+	Mood   Mood
+	Moods  []Mood
 }

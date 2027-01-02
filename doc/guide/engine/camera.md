@@ -136,10 +136,19 @@ A zone gives a part of a room a camera of its own: a boss arena the view does no
 | `Size` | | Width and height of the area, from `Transform.Pos`, its top-left corner. Rotation and scale are ignored. Without a size the zone does nothing |
 | `Mode` | the room's | The [follow mode](#modes) inside. `static` shows the center of the zone |
 | `Axes` | the room's | The [axes](#following-one-axis) the camera follows inside |
-| `Zoom` | the room's | A fixed zoom inside |
+| `ZoomMode` | the room's | The [zoom mode](#zoom-policy) inside. `fit`, `fill`, `fit-width` and `fit-height` use the size of the zone, or of the room with `Free` |
+| `Zoom` | | The zoom of the mode `fixed`. Without a `ZoomMode`, a `Zoom` above 0 is a fixed zoom |
+| `WholeZoom` | `false` | Rounds the zone's zoom to a whole number, like `Zoom.Integer` |
 | `Free` | `false` | `false` keeps the view inside the zone, `true` inside the room as everywhere else |
 | `Time` | 0.5 | Seconds the camera takes to move in and out. A negative time jumps |
 | `Priority` | 0 | Picks among zones that overlap; higher wins |
+| `SmoothTime` | the room's | Seconds of the smooth motion, for the modes `smooth` and `lookahead` |
+| `SpringFrequency`, `SpringDamping` | the room's | The spring of the mode `spring` |
+| `DeadZone`, `LookAhead` | the room's | `on` adds the stage to the mode, `off` takes the room's away |
+| `DeadZoneSize` | the room's | Width and height of the dead zone |
+| `LookAheadDistance`, `LookAheadTime`, `LookAheadMinSpeed` | the room's | How far, how fast and from which speed on the camera looks ahead |
+
+The last rows are the [stages](#modes) of the follow camera with the units of the [world file](worlds.md#camera). A number of 0 keeps the room's, so a zone can't set one of them to 0. The world file's `blend` has no field here, because a zone has `Time`; nor has the teleport distance, which is about the target and not about a place.
 
 - **Inside** is where the `Transform.Pos` of the followed `CameraTarget` is. The camera leaves the zone when the target is 4 units past its edge, so standing on the edge does not flip it.
 - **Several zones.** The highest `Priority` wins, then the smaller area, then the lower entity id.
@@ -148,8 +157,8 @@ A zone gives a part of a room a camera of its own: a boss arena the view does no
 - **The current room.** A zone counts in the room its center is in. At an [open border](rooms.md#open-borders) the view keeps to the zone and does not reach into the next room.
 - **From code.** Move, change, add or delete a zone at any time; the view goes along with one that moves. In a script it is `e.CameraZone`. Without a target the camera keeps its zone.
 - **Order.** A zone goes over the room's [camera block](worlds.md#camera), and [`SetFollow`](#changing-the-camera-while-the-game-runs) over the zone. `Rig.Bounds` that the game set come back after the zone. Settings it wrote to the rig itself don't: use `SetFollow` or `Engine.SetCameraBase`.
-- **`Camera.Zoom`** of a game that sets the zoom itself is back after a zone with a `Zoom`.
-- **Mistakes.** A zone with an unknown `Mode` or `Axes` is ignored and reported once to `Config.OnAssetError`.
+- **`Camera.Zoom`** of a game that sets the zoom itself is back after a zone with a zoom of its own.
+- **Mistakes.** A zone with an unknown value, such as a `Mode` that does not exist, a `fixed` zoom mode without a `Zoom` or a negative number is ignored and reported once to `Config.OnAssetError`.
 
 The engine applies zones right before the follow camera, for a room of a world with or without the room director. `Config.NoRoomCamera` turns them off. Without `game.Engine`, `Zone.Rect` and `Zone.Over(settings, area)` are the parts to build on, and `System.Followed()` is the target's position.
 

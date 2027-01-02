@@ -108,6 +108,36 @@
               }
             ]
           },
+          "Mood": {
+            "type": "string",
+            "x-values": [
+              {
+                "value": "wild",
+                "doc": "MoodWild shakes."
+              },
+              {
+                "value": "calm",
+                "doc": "MoodCalm stands still."
+              }
+            ]
+          },
+          "Moods": {
+            "type": "array",
+            "nullable": true,
+            "items": {
+              "type": "string",
+              "x-values": [
+                {
+                  "value": "wild",
+                  "doc": "MoodWild shakes."
+                },
+                {
+                  "value": "calm",
+                  "doc": "MoodCalm stands still."
+                }
+              ]
+            }
+          },
           "Open": {
             "type": "integer",
             "format": "int32",
@@ -136,7 +166,9 @@
           "Many",
           "ByName",
           "Open",
-          "Size"
+          "Size",
+          "Mood",
+          "Moods"
         ]
       }
     }

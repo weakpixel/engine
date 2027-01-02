@@ -3,13 +3,11 @@ package game
 import (
 	"cmp"
 	"fmt"
-	"slices"
 	"time"
 
 	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/ecs/system"
 
-	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/runtime/camera"
 )
@@ -129,12 +127,11 @@ func (s *zoneSystem) pick() cameraZone {
 	return best
 }
 
-// valid reports whether the zone's mode and axes exist. It reports a mistake
-// once per entity.
+// valid reports whether the zone has no mistakes. It reports them once per
+// entity.
 func (s *zoneSystem) valid(z cameraZone) bool {
-	modeOK := z.zone.Mode == "" || slices.Contains(worldfile.CameraModes, string(z.zone.Mode))
-	axesOK := z.zone.Axes == "" || slices.Contains(worldfile.CameraAxes, string(z.zone.Axes))
-	if modeOK && axesOK {
+	err := z.zone.Validate()
+	if err == nil {
 		return true
 	}
 	st := &s.e.cam.zone
@@ -143,12 +140,7 @@ func (s *zoneSystem) valid(z cameraZone) bool {
 			st.reported = map[ecs.Entity]bool{}
 		}
 		st.reported[z.entity] = true
-		if !modeOK {
-			s.e.reportAssetError(fmt.Errorf("game: CameraZone at %v: unknown Mode %q, want one of %v", z.area.Min, z.zone.Mode, worldfile.CameraModes))
-		}
-		if !axesOK {
-			s.e.reportAssetError(fmt.Errorf("game: CameraZone at %v: unknown Axes %q, want one of %v", z.area.Min, z.zone.Axes, worldfile.CameraAxes))
-		}
+		s.e.reportAssetError(fmt.Errorf("game: CameraZone at %v: %w", z.area.Min, err))
 	}
 	return false
 }

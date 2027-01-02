@@ -48,6 +48,25 @@ func (l *loaded) enumValues(named *types.Named) []god.EnumValue {
 	return out
 }
 
+// stringValues is the x-values of named, a string type: one entry per
+// constant, like enumValues. An empty constant is left out, since "" is always
+// a value.
+func (l *loaded) stringValues(named *types.Named) []god.StringValue {
+	var out []god.StringValue
+	for _, c := range enum.StringConsts(named) {
+		if c.Value != "" {
+			out = append(out, god.StringValue{Value: c.Value, Doc: l.consts[c.Obj.Pos()]})
+		}
+	}
+	return out
+}
+
+// isString reports whether named is a string type.
+func isString(named *types.Named) bool {
+	b, ok := named.Underlying().(*types.Basic)
+	return ok && b.Info()&types.IsString != 0
+}
+
 // validEnum reports whether named can carry an x-enum: an integer type
 // without custom JSON whose constants include 0 and have distinct values.
 // checkEnum reports the reasons for the declarations of a target package.
@@ -73,11 +92,15 @@ func (p *parser) checkEnum(d *typeDecl, pos token.Pos) {
 	label := p.target.Name + "." + d.spec.Name.Name
 	named := namedType(d)
 	if named == nil || d.spec.Assign.IsValid() || d.spec.TypeParams != nil {
-		p.errorf(pos, "%s: +%s requires a named, non-generic integer type", label, markEnum)
+		p.errorf(pos, "%s: +%s requires a named, non-generic integer or string type", label, markEnum)
+		return
+	}
+	if isString(named) {
+		p.checkStringEnum(d, named, label, pos)
 		return
 	}
 	if u, ok := named.Underlying().(*types.Basic); !ok || u.Info()&types.IsInteger == 0 {
-		p.errorf(pos, "%s: +%s requires a named integer type, got %s", label, markEnum, named.Underlying())
+		p.errorf(pos, "%s: +%s requires a named integer or string type, got %s", label, markEnum, named.Underlying())
 		return
 	}
 	if hasCustomJSON(named) {
@@ -97,5 +120,27 @@ func (p *parser) checkEnum(d *typeDecl, pos token.Pos) {
 	}
 	if !hasZero {
 		p.errorf(pos, "%s: +%s has no constant with value 0; the zero value would not validate", label, markEnum)
+	}
+}
+
+// checkStringEnum is checkEnum for a string type.
+func (p *parser) checkStringEnum(d *typeDecl, named *types.Named, label string, pos token.Pos) {
+	if hasCustomJSON(named) {
+		p.errorf(pos, "%s: +%s on a type with MarshalJSON or MarshalText; its wire value is not the string", label, markEnum)
+	}
+	if p.l.isOpenEnum(named) {
+		p.errorf(pos, "%s: +%s:open is for integer types; the values of a string type are never validated", label, markEnum)
+	}
+	consts := enum.StringConsts(named)
+	if len(consts) == 0 {
+		p.errorf(pos, "%s: +%s has no exported constants of type %s", label, markEnum, d.spec.Name.Name)
+	}
+	seen := map[string]string{}
+	for _, c := range consts {
+		if first, ok := seen[c.Value]; ok {
+			p.errorf(c.Obj.Pos(), "%s: +%s constants %s and %s have the same value %q", label, markEnum, first, c.Obj.Name(), c.Value)
+			continue
+		}
+		seen[c.Value] = c.Obj.Name()
 	}
 }
