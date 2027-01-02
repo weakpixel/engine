@@ -57,7 +57,7 @@ var markerIcons = []markerIcon{
 		"...##..#..",
 		"....#.....",
 	}},
-	{component: CameraZoneKey, color: cameraFrameColor, glyph: []string{
+	{component: CameraZoneKey, color: zoneColor, glyph: []string{
 		"###....###",
 		"#........#",
 		"#..###...#",

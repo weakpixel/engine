@@ -3,6 +3,7 @@
 package editor
 
 import (
+	"image"
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -31,6 +32,7 @@ func TestRoomLabelsDraw(t *testing.T) {
 		t.Errorf("%d light pixels on the label, want its text", n)
 	}
 	f.s.world.room = "a"
+	f.s.cfg.Screen = image.Pt(40*screenW, 40*screenH) // the camera's frame is outside of the picture
 	if n := lit(); n != 0 {
 		t.Errorf("%d light pixels in the room view, want no label", n)
 	}

@@ -31,6 +31,9 @@ type hit struct {
 	// pos, over the picture: it is picked within markerPx.
 	marker bool
 	pos    gfx.Vec2
+	// zone is the area of a camera zone, which is picked by its outline and
+	// its label too ([Session.zoneHit]); empty for any other object.
+	zone gfx.Rect
 }
 
 // bounds returns the world-space rectangle of the object with entity e, and
@@ -134,10 +137,11 @@ func (s *Session) hits() []hit {
 			layer = l // also of a label or particles, which have no bounds of their own
 		}
 		pos := ecs.GetComp[gfx.Transform](w, o.entity).Pos
+		zone, _ := s.zoneArea(o.entity)
 		hs = append(hs, hit{
 			id: id, bounds: r, layer: layer, y: pos.Y, index: i,
 			current: band != "" && s.world.layers[o.root] == band,
-			marker:  !hasArt(w, o.entity), pos: s.objectWorldPoint(o.entity, pos),
+			marker:  !hasArt(w, o.entity), pos: s.gizmoPoint(o.entity, pos), zone: zone,
 		})
 	}
 	slices.SortStableFunc(hs, func(a, b hit) int {
@@ -201,7 +205,8 @@ func (s *Session) pickAll(p gfx.Vec2) []string {
 	// The current layer's icons and objects, then those of the others.
 	var groups [4][]string
 	for _, h := range hs {
-		onIcon := h.marker && atLeast(gfx.Rect{Min: h.pos, Max: h.pos}, icon).Contains(p)
+		onIcon := h.marker && atLeast(gfx.Rect{Min: h.pos, Max: h.pos}, icon).Contains(p) ||
+			!h.zone.Empty() && s.zoneHit(h.id, h.zone, p)
 		if !onIcon && !h.bounds.Contains(p) {
 			continue
 		}
@@ -253,8 +258,12 @@ func (s *Session) Bounds(id string) (gfx.Rect, bool) {
 // objectBounds returns bounds in the editor's world coordinate system. The
 // renderer keeps ScreenSpace positions in logical screen pixels; the view
 // shows them where [Session.screenView] says, and tools frame, pick and
-// outline them there.
+// outline them there. A camera zone is a handle in its middle.
 func (s *Session) objectBounds(e ecs.Entity) (gfx.Rect, int16, bool) {
+	if area, zone := s.zoneArea(e); zone {
+		c, h := area.Center(), gfx.Vec2{X: handleSize / 2, Y: handleSize / 2}
+		return gfx.Rect{Min: c.Sub(h), Max: c.Add(h)}, 0, true
+	}
 	r, layer, ok := bounds(s.e.World(), s.e.Stores().Sprites(), s.alpha, e)
 	if !ok || ecs.GetCompOrNil[gfx.ScreenSpace](s.e.World(), e) == nil {
 		return r, layer, ok

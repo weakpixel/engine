@@ -63,7 +63,8 @@ var (
 )
 
 // handleOrigin returns where the move handle of the single selected object
-// stands, in window pixels (its Transform.Pos), and false when no handle is
+// stands, in window pixels (its Transform.Pos, or the middle of a camera
+// zone), and false when no handle is
 // shown: nothing or several objects are selected, or the object has no
 // Transform.
 func (s *Session) handleOrigin() (gfx.Vec2, bool) {
@@ -75,7 +76,7 @@ func (s *Session) handleOrigin() (gfx.Vec2, bool) {
 		return gfx.Vec2{}, false
 	}
 	cam := s.e.Camera()
-	return s.e.LogicalToWindow(cam.WorldToScreen(s.objectWorldPoint(s.objs[s.selection[0]].entity, t.Pos), s.screenSize())), true
+	return s.e.LogicalToWindow(cam.WorldToScreen(s.gizmoPoint(s.objs[s.selection[0]].entity, t.Pos), s.screenSize())), true
 }
 
 // gizmo names a handle of the selected object.
@@ -88,6 +89,7 @@ const (
 	gizmoScale
 	gizmoMotion // the end point of a TweenMotion
 	gizmoResize // a resize knob of a NineSlice
+	gizmoMoveXY // the icon in the middle of a camera zone
 )
 
 // rotateKnob returns where the rotate knob stands for an object at window
@@ -108,7 +110,8 @@ func scaleBox(o gfx.Vec2, px float32) gfx.Vec2 {
 // no move arrows ([Session.anchored]). The rotate knob wins over the
 // scale box, which wins over a nine-slice's resize knobs, which win over the
 // move arrows (a motion's knob wins over all); the X arrow wins over the Y
-// arrow where both are in reach (at the origin).
+// arrow where both are in reach (at the origin). A camera zone has no rotate
+// knob and no scale box, and its icon at the origin moves it on both axes.
 func (s *Session) pickGizmo(p gfx.Vec2) (gizmo, bool) {
 	o, ok := s.handleOrigin()
 	if !ok {
@@ -120,11 +123,12 @@ func (s *Session) pickGizmo(p gfx.Vec2) (gizmo, bool) {
 	if k, ok := s.motionKnob(); ok && p.Sub(k).Len() <= knobRadius*px {
 		return gizmoMotion, true
 	}
-	if p.Sub(rotateKnob(o, s.transformOf(s.selection[0]).Rot, px)).Len() <= knobRadius*px {
+	zone := s.zoneSelected()
+	if !zone && p.Sub(rotateKnob(o, s.transformOf(s.selection[0]).Rot, px)).Len() <= knobRadius*px {
 		return gizmoRotate, true
 	}
 	reach := (scaleHalf + handleTolerance/2) * px
-	if b := p.Sub(scaleBox(o, px)); xmath.Abs(b.X) <= reach && xmath.Abs(b.Y) <= reach {
+	if b := p.Sub(scaleBox(o, px)); !zone && xmath.Abs(b.X) <= reach && xmath.Abs(b.Y) <= reach {
 		return gizmoScale, true
 	}
 	if _, ok := s.nineSliceKnobAt(p); ok {
@@ -132,6 +136,9 @@ func (s *Session) pickGizmo(p gfx.Vec2) (gizmo, bool) {
 	}
 	if s.anchored(s.selection[0]) {
 		return 0, false // the root of a stage does not move
+	}
+	if d := p.Sub(o); zone && max(xmath.Abs(d.X), xmath.Abs(d.Y)) <= markerPx/2*float32(deviceScale()) {
+		return gizmoMoveXY, true
 	}
 	dx := xmath.SegmentDist(p, o, o.Add(gfx.Vec2{X: handleLen * px}))
 	dy := xmath.SegmentDist(p, o, o.Add(gfx.Vec2{Y: handleLen * px}))
@@ -148,7 +155,8 @@ func (s *Session) pickGizmo(p gfx.Vec2) (gizmo, bool) {
 // stage gets no move arrows, see [Session.anchored]) at a fixed size on
 // screen (gizmo pixels, see [Session.gizmoPx]): the move arrows (a red one to the right for X, a green one down for
 // Y), a ring with the rotate knob at the object's rotation, and the scale
-// box on the diagonal.
+// box on the diagonal. A camera zone has only the arrows, which start at its
+// icon.
 func (s *Session) drawHandle(screen ebiten.FinalScreen) {
 	o, ok := s.handleOrigin()
 	if !ok {
@@ -156,11 +164,19 @@ func (s *Session) drawHandle(screen ebiten.FinalScreen) {
 	}
 	px := s.gizmoPx()
 	length, thick, head := handleLen*px, handleThickness*px, arrowHead*px
+	zone := s.zoneSelected()
 	if !s.anchored(s.selection[0]) {
-		s.fillRect(screen, o.X, o.Y-thick/2, length, thick, handleXColor)
+		start := float32(0)
+		if zone {
+			start = markerPx / 2 * float32(deviceScale()) // beside the icon
+		}
+		s.fillRect(screen, o.X+start, o.Y-thick/2, length-start, thick, handleXColor)
 		s.fillRect(screen, o.X+length-head/2, o.Y-head/2, head, head, handleXColor)
-		s.fillRect(screen, o.X-thick/2, o.Y, thick, length, handleYColor)
+		s.fillRect(screen, o.X-thick/2, o.Y+start, thick, length-start, handleYColor)
 		s.fillRect(screen, o.X-head/2, o.Y+length-head/2, head, head, handleYColor)
+	}
+	if zone {
+		return
 	}
 	radius, dot := rotateRadius*px, 2*px
 	for i := range ringDots {
