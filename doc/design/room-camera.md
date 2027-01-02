@@ -22,6 +22,10 @@ The fields and the behavior are in the [camera guide](../guide/engine/camera.md)
 - **The fixed texts of a zone are string enums** (`x-values` in the GOD schema), so an editor offers them as a choice without a list of its own.
 - **The camera glides into a zone** (`Rig.Glide`) instead of easing by `blend`, because the follow modes ease in different ways and the zoom has to arrive with the position.
   A snap or a slide that waits for the same tick wins.
+- **Code hears of the camera's zone, not of an area.**
+  The lookup and the events give the outcome of the pick, so a game need not repeat the priority and the edge.
+  They compare the zone's entity once per tick, after the pick: entering a room takes the zone back for a moment, and that is no change.
+  Behaviors compare the lookup instead of reading the events, for the reason `RoomEnter` does ([script-engine-api.md](script-engine-api.md)).
 - **Camera settings have one order:** the game, the world, the room, the zone, the script (`SetCameraFollow`).
   The script's layer is a partial camera block, so a dash takes its change back without knowing what was there.
   It ends with the world, like the other things game code changes.

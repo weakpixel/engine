@@ -53,6 +53,7 @@ The recipes are written in Go; the components and files in them work the same in
 | Sparks, smoke, rain | [The component](../engine/particles.md#the-component) | [Particles](../engine/particles.md) |
 | Follow the hero | [Camera quick start](../engine/camera.md#quick-start) | [Camera](../engine/camera.md) |
 | Give a part of a room its own camera | [Camera zones](../engine/camera.md#camera-zones) | [Camera](../engine/camera.md) |
+| Close a door or change the music when the camera enters a zone | [Which zone the camera is in](../engine/camera.md#which-zone-the-camera-is-in) | [Camera](../engine/camera.md) |
 | Shake the screen | [A hit reaction](../recipes/hit-reaction.md) | [Shake](../engine/camera.md#shake) |
 | Flash, outline, dissolve | [Shader examples](../engine/shaders.md#examples) | [Shaders](../engine/shaders.md) |
 | Light, fog, bloom | [Light maps](../engine/post-processing.md#light-maps) | [Layer groups and post-processing](../engine/post-processing.md) |

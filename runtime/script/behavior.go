@@ -8,6 +8,7 @@ import (
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
 	"github.com/weakpixel/engine/goscript"
+	"github.com/weakpixel/engine/runtime/camera"
 	"github.com/weakpixel/engine/runtime/collision"
 	"github.com/weakpixel/engine/runtime/physics"
 	"github.com/weakpixel/engine/runtime/speech"
@@ -43,6 +44,9 @@ import (
 // travelers and what hangs on them. RoomLeave runs at the moment the room is
 // left, outside a Run: its entities still live, also when a transition is
 // about to unload them. It only runs for an entity whose script has spawned.
+// When the camera goes into or out of a camera zone, ZoneEnter(self, other)
+// and ZoneLeave(self, other) run for the zone, with the entity the camera
+// follows as other, and for that entity, with the zone.
 //
 // Every function is optional. Each call runs with the entity's parameters
 // ([Behavior.Params] over the script's defaults) swapped in.
@@ -75,6 +79,8 @@ func (rt *Runtime) addHooks(env *goscript.Env) {
 	id := goscript.ValueType{Kind: goscript.KindString}
 	env.Hook("behavior", "RoomEnter", entity, id)
 	env.Hook("behavior", "RoomLeave", entity, id)
+	env.Hook("behavior", "ZoneEnter", entity, entity)
+	env.Hook("behavior", "ZoneLeave", entity, entity)
 	env.Hook("behavior", "Speech", entity, goscript.ValueType{}, goscript.ValueType{Kind: goscript.KindInt})
 }
 
@@ -97,6 +103,8 @@ type behaviorRunner struct {
 	// entries counts the rooms entered that the behaviors were told of
 	// (room.Rooms.LastEntered).
 	entries uint64
+	// zone is the camera zone the behaviors were told of.
+	zone camera.ZoneEntered
 
 	args [4]goscript.Value
 }
@@ -126,6 +134,7 @@ type behaviorScript struct {
 	enter, stay, exit, impact *goscript.Func
 	speech                    *goscript.Func
 	roomEnter, roomLeave      *goscript.Func
+	zoneEnter, zoneLeave      *goscript.Func
 }
 
 // Init finds the runtime and builds the query and event readers.
@@ -174,12 +183,13 @@ func (r *behaviorRunner) Run(ctx *game.Context) {
 	r.sweep(ctx)
 }
 
-// events calls the handlers of the tick's room, collision, physics and
+// events calls the handlers of the tick's room, camera zone, collision, physics and
 // speech events.
 func (r *behaviorRunner) events(ctx *game.Context) {
 	if ev := r.roomEntered(); ev != nil {
 		r.enterRoom(ctx, ev)
 	}
+	r.followZone(ctx)
 	for ev := range r.enter.Read() {
 		r.handlePair(ctx, ev.Self, ev.Other, func(s *behaviorScript) *goscript.Func { return s.enter })
 	}
@@ -200,7 +210,8 @@ func (r *behaviorRunner) events(ctx *game.Context) {
 }
 
 // dropEvents reads the tick's events without handling them, so that
-// turning scripts on again does not deliver stale ones.
+// turning scripts on again does not deliver stale ones. The camera zone is
+// no event here: followZone compares it when scripts run again.
 func (r *behaviorRunner) dropEvents() {
 	for range r.enter.Read() {
 	}
@@ -405,6 +416,7 @@ func (rt *Runtime) loadBehavior(ctx *game.Context, s *behaviorScript, prog *gosc
 	s.enter, s.stay, s.exit, s.impact = mod.Func("Enter"), mod.Func("Stay"), mod.Func("Exit"), mod.Func("Impact")
 	s.speech = mod.Func("Speech")
 	s.roomEnter, s.roomLeave = mod.Func("RoomEnter"), mod.Func("RoomLeave")
+	s.zoneEnter, s.zoneLeave = mod.Func("ZoneEnter"), mod.Func("ZoneLeave")
 }
 
 // buildParams sets the instance's parameters: the script's defaults with

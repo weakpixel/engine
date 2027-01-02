@@ -27,6 +27,7 @@ func init() {
 		bind.Func{Name: "camera.Snap", Fn: script_camera_Snap, Doc: "camera.Snap makes the camera jump to its goal on the next tick instead of moving there."},
 		bind.Func{Name: "camera.View", Fn: script_camera_View, Structs: []reflect.Type{reflect.TypeFor[xmath.Rect]()}, Results: []bind.Type{bind.StructOf[xmath.Rect]()}, Doc: "camera.View returns the rectangle of the world the camera shows: ViewSize around Pos."},
 		bind.Func{Name: "camera.ViewSize", Fn: script_camera_ViewSize, Results: []bind.Type{bind.Vec2}, Doc: "camera.ViewSize returns the width and height of the world the camera shows, in world units: it follows the zoom and the size of the game's screen. A rotation does not count."},
+		bind.Func{Name: "camera.Zone", Fn: script_camera_Zone, Results: []bind.Type{bind.Entity}, Doc: "camera.Zone returns the camera zone the camera is in, an entity with a CameraZone, or nil. It is the zone of the camera's last move, so during Simulate the one of the tick before."},
 		bind.Func{Name: "camera.Zoom", Fn: script_camera_Zoom, Results: []bind.Type{bind.Float}, Doc: "camera.Zoom returns the zoom, world units to pixels."},
 		bind.Func{Name: "collision.Category", Fn: script_collision_Category, Params: []bind.Type{bind.String}, Results: []bind.Type{bind.Int}, Doc: "collision.Category returns the category called name, as colliders and tile layers name it; combine several with |. A name nothing else uses is a new category."},
 		bind.Func{Name: "collision.Raycast", Fn: script_collision_Raycast, Params: []bind.Type{bind.Vec2, bind.Vec2, bind.Int}, Results: []bind.Type{bind.Entity, bind.Vec2, bind.Vec2, bind.Bool}, Doc: "collision.Raycast casts a ray from from to to against the colliders and solid tiles of one of categories, as the last collision run placed them, and returns the first hit: the entity (nil for a tile), the point, the normal and true; or nil, two zero vectors and false."},
@@ -386,6 +387,21 @@ func script_camera_ViewSize(c *goscript.Call) error {
 	}
 	r0 := cameraViewSize(p0)
 	a.Return(a.Vec2Value(r0))
+	return nil
+}
+
+// script_camera_Zone is the script glue of cameraZone, camera.Zone in scripts.
+func script_camera_Zone(c *goscript.Call) error {
+	a, err := bind.Begin(c, "camera.Zone", 0, false)
+	if err != nil {
+		return err
+	}
+	p0, err := a.Context()
+	if err != nil {
+		return err
+	}
+	r0 := cameraZone(p0)
+	a.Return(a.EntityValue(r0))
 	return nil
 }
 

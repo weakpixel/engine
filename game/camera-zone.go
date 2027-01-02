@@ -50,6 +50,9 @@ type zoneState struct {
 	// owed is the time of the glide out of a zone that was left since the
 	// last tick, 0 for none.
 	owed float32
+	// told is the zone the last event was about, with the target it was
+	// entered with; the zero value for none.
+	told camera.ZoneEntered
 	// reported are the zones whose mistakes were reported.
 	reported map[ecs.Entity]bool
 }
@@ -59,10 +62,18 @@ type zoneState struct {
 type zoneSystem struct {
 	e    *Engine
 	view ecs.View2[camera.Zone, gfx.Transform]
+
+	entered *system.Events[camera.ZoneEntered]
+	left    *system.Events[camera.ZoneLeft]
 }
 
 func newZoneSystem(e *Engine) *zoneSystem {
-	return &zoneSystem{e: e, view: ecs.NewView2[camera.Zone, gfx.Transform](e.world)}
+	return &zoneSystem{
+		e:       e,
+		view:    ecs.NewView2[camera.Zone, gfx.Transform](e.world),
+		entered: system.EventsOf[camera.ZoneEntered](e.world),
+		left:    system.EventsOf[camera.ZoneLeft](e.world),
+	}
 }
 
 // Run implements system.Runner.
@@ -83,8 +94,43 @@ func (s *zoneSystem) Run(*system.Context) {
 		s.e.enterCameraZone(next)
 		c.zone.owed = zoneTime(next.zone)
 	}
+	s.tell()
 	s.e.glideZone()
 	s.e.returnZoom()
+}
+
+// tell sends the events once the zone is another entity than at the last
+// tick. It compares the outcome of the tick, so entering a room, which leaves
+// the zone and lets the tick pick it again, is no change by itself.
+func (s *zoneSystem) tell() {
+	st := &s.e.cam.zone
+	if st.in.entity == st.told.Zone {
+		return
+	}
+	if st.told.Zone != (ecs.Entity{}) {
+		s.left.Send(camera.ZoneLeft(st.told))
+	}
+	st.told = camera.ZoneEntered{}
+	if st.in.entity != (ecs.Entity{}) {
+		// A zone is only entered with a target.
+		target, _ := s.e.cameraSys.FollowedEntity()
+		st.told = camera.ZoneEntered{Zone: st.in.entity, Target: target}
+		s.entered.Send(st.told)
+	}
+}
+
+// CameraZone returns the entity of the camera zone ([camera.Zone]) that the
+// camera is in, and the target it followed when it went in. Both are the zero
+// Entity without a zone; target may be dead. It is the answer of the last
+// [StageCamera]: an earlier stage sees the zone of the tick before. A zone
+// that was deleted since is none. The events [camera.ZoneEntered] and
+// [camera.ZoneLeft] tell of the changes. It does not allocate.
+func (e *Engine) CameraZone() (zone, target ecs.Entity) {
+	told := e.cam.zone.told
+	if told.Zone == (ecs.Entity{}) || !e.world.IsAlive(told.Zone) {
+		return ecs.Entity{}, ecs.Entity{}
+	}
+	return told.Zone, told.Target
 }
 
 // pick returns the zone the target is in, the zero cameraZone for none.
