@@ -173,6 +173,14 @@ func (d *describer) functions() map[string]func(*goscript.Call) error {
 			return err
 		},
 		"IntegerScale": func(c *goscript.Call) (err error) { g.integerScale, err = c.Bool(0); return },
+		"PixelSnap": func(c *goscript.Call) error {
+			when, err := c.String(0)
+			if err != nil {
+				return err
+			}
+			g.pixelSnap = when
+			return gameconfig.CheckPixelSnap(when)
+		},
 		"TPS": func(c *goscript.Call) error {
 			n, err := c.Int(0)
 			g.tps = int(n)

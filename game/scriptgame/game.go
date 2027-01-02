@@ -43,6 +43,7 @@ type Game struct {
 	winW, winH    int
 	width, height int
 	integerScale  bool
+	pixelSnap     string // one of gameconfig.PixelSnaps, "" for off
 	tps           int
 	zoom          float32
 	background    gfx.Color

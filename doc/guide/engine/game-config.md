@@ -8,7 +8,7 @@ It sits next to `game.gs`, is optional, and ships with the game.
 {
   "title": "Mygame",
   "window": { "width": 960, "height": 540 },
-  "screen": { "width": 320, "height": 180, "integerScale": false, "zoom": 1, "background": "#14121a" },
+  "screen": { "width": 320, "height": 180, "integerScale": false, "pixelSnap": "off", "zoom": 1, "background": "#14121a" },
   "tps": 60,
   "startupScreen": true,
   "input": { "bindings": "global/input/player.bindings.json", "mappings": ["gameplay"], "players": 1 },
@@ -29,6 +29,7 @@ Paths are asset keys.
 | `window.width`, `window.height` | The window size, always both | `engine.Window`, `ebiten.SetWindowSize` | 1280x720 |
 | `screen.width`, `screen.height` | The logical screen, always both | `engine.Resolution` | 320x180 |
 | `screen.integerScale` | Scaling by whole numbers only | `engine.IntegerScale` | `false` |
+| `screen.pixelSnap` | When the camera's view is rounded to whole pixels, so pixel art stays steady while the camera moves: `off`, `zoomed` (while the zoom is not a whole number) or `always` ([pixel art](rendering.md#pixel-perfect-pixel-art)) | `engine.PixelSnap` | `off` |
 | `screen.zoom` | The camera zoom, greater than 0 | `engine.Zoom` | 1 |
 | `screen.background` | The clear color, `#rrggbb` or `#rrggbbaa` | `engine.Background` | black |
 | `tps` | Ticks per second | `engine.TPS` | 60 |

@@ -216,7 +216,7 @@ func (r *Renderer) Draw(dst *ebiten.Image, q *Queue, cam *Camera, alpha float64)
 	r.screen = image.Pt(b.Dx(), b.Dy())
 	a := float32(min(max(alpha, 0), 1))
 	// Round once per frame, after blending (see Camera.PixelSnap); the copy
-	// has PixelSnap cleared, so per-item WorldToScreen calls don't round
+	// has the snap fields cleared, so per-item WorldToScreen calls don't round
 	// again.
 	view := cam.At(a).pixelSnapped(r.screen)
 	r.stats = Stats{Items: q.Len(), Culled: q.Culled()}

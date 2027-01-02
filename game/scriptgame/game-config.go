@@ -17,6 +17,7 @@ var settingKeys = map[string]string{
 	"Window":       "window",
 	"Resolution":   "screen.width",
 	"IntegerScale": "screen.integerScale",
+	"PixelSnap":    "screen.pixelSnap",
 	"Zoom":         "screen.zoom",
 	"Background":   "screen.background",
 	"TPS":          "tps",
@@ -48,6 +49,7 @@ func (d *describer) readConfig(src Source) error {
 		g.width, g.height = s.Width, s.Height
 	}
 	assign(&g.integerScale, c.Screen.IntegerScale)
+	assign(&g.pixelSnap, c.Screen.PixelSnap)
 	if z := c.Screen.Zoom; z != nil {
 		g.zoom = float32(*z)
 	}

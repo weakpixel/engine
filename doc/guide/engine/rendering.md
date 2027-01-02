@@ -99,6 +99,9 @@ mouse := cam.ScreenToWorld(gfx.Vec2{X: float32(mx), Y: float32(my)}, screen.Size
 Nearest-neighbour sprites at a fractional `Zoom` draw some texels one pixel wide and others two. If the camera also sits at a sub-pixel position, which texels get the extra pixel changes from frame to frame while it moves, and tiles seem to swim. It is worse when zoomed out, where one pixel more is a larger share of a texel. For pixel art:
 
 - Set `PixelSnap`. The renderer rounds the view once per frame, after blending, so that viewport center − `Pos`·`Zoom` is a whole number of pixels (the view moves by at most half a pixel per axis). Every world point then keeps its sub-pixel phase on screen, and the world moves as a whole. It is ignored while `Rotation` is not 0.
+- Set `PixelSnapZoomed` instead when the camera follows a hero smoothly and the zoom is a whole number most of the time. It rounds only while the zoom is not a whole number. At a whole zoom nothing shimmers anyway, and with `PixelSnap` the hero can wobble by a pixel there, because the hero and the view are rounded on their own.
+- A [script game](script-games.md) sets these with `"pixelSnap": "always"` or `"zoomed"` under `screen` in [`game.json`](game-config.md), or with `engine.PixelSnap("zoomed")`.
+- While the zoom itself changes, as on the way into a [camera zone](camera.md#camera-zones), the texels still shift.
 - Prefer whole-number `Zoom` values. With `PixelSnap` a fractional zoom no longer shimmers, but its uneven texels stay visible, and the world scrolls by uneven pixel counts (6, 7, 6, 7…).
 - Use `Layout.Integer` (see [Layout](#layout)) so the logical screen scales to the window by a whole number too.
 

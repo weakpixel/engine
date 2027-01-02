@@ -106,7 +106,7 @@ The settings from `Title` to `Mapping`, and `StartWorld`, can stand in [`game.js
 | Call | Sets |
 | --- | --- |
 | `engine.Title(s)`, `engine.Window(w, h)` | Window title and size (default 1280x720) |
-| `engine.Resolution(w, h)`, `engine.IntegerScale(on)`, `engine.Zoom(z)` | Logical screen (default 320x180), scaling, camera zoom |
+| `engine.Resolution(w, h)`, `engine.IntegerScale(on)`, `engine.Zoom(z)`, `engine.PixelSnap(when)` | Logical screen (default 320x180), scaling, camera zoom, and a camera [on whole pixels](rendering.md#pixel-perfect-pixel-art) |
 | `engine.TPS(n)`, `engine.Background(color)`, `engine.Startup(on)` | Tick rate, clear color, the startup screen |
 | `engine.Bindings(key)` | The bindings file, which declares actions and their default bindings |
 | `engine.Players(n)`, `engine.Mapping(name)` | Player count and mappings put on every player's stack at the start (call `Mapping` again for more; scripts and Go code push and pop later) |

@@ -105,7 +105,7 @@ func TestKindsAcceptSamples(t *testing.T) {
 	}
 	for _, tc := range []struct{ kind, doc string }{
 		{"library", `{"entries": {"global": ["global/fonts/ui.ttf#16"]}}`},
-		{"game", `{"title": "A", "window": {"width": 2, "height": 1}, "screen": {"width": 2, "height": 1, "integerScale": true, "zoom": 1.5, "background": "#14121a"}, "tps": 60, "startupScreen": false, "input": {"bindings": "b", "mappings": ["m"], "players": 2}, "start": {"world": "a.world.json", "room": "r", "spawn": "s"}}`},
+		{"game", `{"title": "A", "window": {"width": 2, "height": 1}, "screen": {"width": 2, "height": 1, "integerScale": true, "pixelSnap": "zoomed", "zoom": 1.5, "background": "#14121a"}, "tps": 60, "startupScreen": false, "input": {"bindings": "b", "mappings": ["m"], "players": 2}, "start": {"world": "a.world.json", "room": "r", "spawn": "s"}}`},
 		{"weakpixel", `{"god": {"specs": "god", "out": "o.json"}, "schema": {"out": "s"}, "assets": {"root": "assets"}, "editor": {"tags": ["editor"], "snap": "grid", "grid": 8, "screenshots": "shots", "prefab": {"grid": 16}, "rate": {"idle": 5, "active": 60, "hidden": 0}}}`},
 	} {
 		if err := shape[tc.kind].Validate([]byte(tc.doc)); err != nil {

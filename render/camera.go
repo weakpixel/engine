@@ -41,24 +41,39 @@ type Camera struct {
 	// under a non-integer Zoom changes, from frame to frame, which texels of
 	// a sprite are drawn one pixel wide and which two, and the art shimmers
 	// while the camera moves. It is ignored while Rotation is not 0.
+	//
+	// An entity the camera follows smoothly can wobble by a pixel: it and the
+	// view are rounded on their own. PixelSnapZoomed avoids that where the
+	// art does not need the rounding.
 	PixelSnap bool
+	// PixelSnapZoomed is PixelSnap only while Zoom is not a whole number. At
+	// a whole zoom every texel has the same size at any camera position, so
+	// nothing shimmers there without rounding. PixelSnap wins if both are set.
+	PixelSnapZoomed bool
+}
+
+// snaps reports whether the camera rounds its view at its zoom.
+func (c *Camera) snaps() bool {
+	if c.PixelSnap {
+		return true
+	}
+	z := float64(c.zoom())
+	return c.PixelSnapZoomed && z != math.Trunc(z)
 }
 
 // pixelSnapped returns the camera as PixelSnap draws it: with Pos moved by
 // at most half a pixel per axis so that the world-to-screen offset
-// (viewport center - Pos*Zoom) is a whole number of pixels, and PixelSnap
-// cleared, so the result's methods don't round again. Every world point then
+// (viewport center - Pos*Zoom) is a whole number of pixels, and both snap
+// fields cleared, so the result's methods don't round again. Every world point then
 // keeps its sub-pixel phase on screen while the camera moves, so each sprite
 // is rasterized the same way in every frame and only shifts as a whole.
-// Without PixelSnap it returns c unchanged; with a rotation, where PixelSnap
-// is ignored, c with PixelSnap cleared (so the methods that call it don't
-// call it again).
+// Where the camera does not round (no snap field, a whole zoom with
+// PixelSnapZoomed, a rotation) only the fields are cleared, so the methods
+// that call it don't call it again.
 func (c Camera) pixelSnapped(screen image.Point) Camera {
-	if !c.PixelSnap {
-		return c
-	}
-	if c.Rotation != 0 {
-		c.PixelSnap = false
+	snaps := c.snaps() && c.Rotation == 0
+	c.PixelSnap, c.PixelSnapZoomed = false, false
+	if !snaps {
 		return c
 	}
 	vp := c.ViewportRect(screen)
@@ -72,7 +87,6 @@ func (c Camera) pixelSnapped(screen image.Point) Camera {
 	}
 	c.Pos.X = snap(c.Pos.X, vp.Min.X, vp.Max.X)
 	c.Pos.Y = snap(c.Pos.Y, vp.Min.Y, vp.Max.Y)
-	c.PixelSnap = false
 	return c
 }
 
@@ -150,7 +164,7 @@ func (p CameraPose) zoom() float32 {
 // WorldToScreen converts a world position to logical screen pixels. With
 // PixelSnap it uses the rounded position, as the Renderer draws.
 func (c *Camera) WorldToScreen(p gfx.Vec2, screen image.Point) gfx.Vec2 {
-	if c.PixelSnap {
+	if c.snaps() {
 		v := c.pixelSnapped(screen)
 		return v.WorldToScreen(p, screen)
 	}
@@ -170,7 +184,7 @@ func (c *Camera) WorldToScreen(p gfx.Vec2, screen image.Point) gfx.Vec2 {
 // mouse picking and aiming. It is the inverse of WorldToScreen, PixelSnap
 // included.
 func (c *Camera) ScreenToWorld(p gfx.Vec2, screen image.Point) gfx.Vec2 {
-	if c.PixelSnap {
+	if c.snaps() {
 		v := c.pixelSnapped(screen)
 		return v.ScreenToWorld(p, screen)
 	}
@@ -187,7 +201,7 @@ func (c *Camera) ScreenToWorld(p gfx.Vec2, screen image.Point) gfx.Vec2 {
 // than the view (it bounds the rotated rectangle). With PixelSnap it is the
 // rounded view's rectangle.
 func (c *Camera) WorldBounds(screen image.Point) gfx.Rect {
-	if c.PixelSnap {
+	if c.snaps() {
 		v := c.pixelSnapped(screen)
 		return v.WorldBounds(screen)
 	}
@@ -229,7 +243,7 @@ func (c *Camera) DrawBounds(screen image.Point) gfx.Rect {
 	}
 	// While the zoom changes, the rounding is no longer monotonic in alpha:
 	// a blended view can be snapped up to half a pixel past both end views.
-	if c.PixelSnap && p.zoom() != c.zoom() {
+	if (c.PixelSnap || c.PixelSnapZoomed) && p.zoom() != c.zoom() {
 		m := 0.5 / min(p.zoom(), c.zoom())
 		r.Min = r.Min.Sub(gfx.Vec2{X: m, Y: m})
 		r.Max = r.Max.Add(gfx.Vec2{X: m, Y: m})

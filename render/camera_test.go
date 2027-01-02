@@ -151,6 +151,30 @@ func TestCameraPixelSnapped(t *testing.T) {
 	}
 }
 
+// TestCameraPixelSnapZoomed checks that the view is rounded exactly while the
+// zoom is not a whole number.
+func TestCameraPixelSnapZoomed(t *testing.T) {
+	screen := image.Pt(640, 360)
+	p := gfx.Vec2{X: 10.3, Y: 4.7}
+	for _, tt := range []struct {
+		zoom  float32
+		snaps bool
+	}{{0, false}, {1, false}, {2, false}, {0.5, true}, {0.75, true}, {1.5, true}} {
+		c := Camera{Pos: p, Zoom: tt.zoom, PixelSnapZoomed: true}
+		want := Camera{Pos: p, Zoom: tt.zoom, PixelSnap: tt.snaps}
+		if got := c.pixelSnapped(screen); got != want.pixelSnapped(screen) {
+			t.Errorf("zoom %v: drawn as %+v, want %+v", tt.zoom, got, want.pixelSnapped(screen))
+		}
+		if got := c.WorldToScreen(p, screen); got != want.WorldToScreen(p, screen) {
+			t.Errorf("zoom %v: WorldToScreen = %v, want %v", tt.zoom, got, want.WorldToScreen(p, screen))
+		}
+		always := Camera{Pos: p, Zoom: tt.zoom, PixelSnap: true, PixelSnapZoomed: true}
+		if got := always.pixelSnapped(screen); got.Pos == p {
+			t.Errorf("zoom %v: PixelSnap does not win over PixelSnapZoomed", tt.zoom)
+		}
+	}
+}
+
 // TestCameraPixelSnapPicking checks that the camera methods use the snapped
 // view: a world point's sub-pixel phase on screen does not depend on the
 // camera position, ScreenToWorld inverts WorldToScreen, and WorldBounds is

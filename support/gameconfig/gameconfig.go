@@ -70,6 +70,25 @@ var ObjectScriptStages = []string{"input", "simulate", "camera", "post", ObjectS
 // scripts.
 const ObjectScriptsNone = "none"
 
+// The values of "screen.pixelSnap": when the camera's view is rounded to
+// whole pixels of the screen.
+const (
+	PixelSnapOff    = "off"
+	PixelSnapZoomed = "zoomed" // while the zoom is not a whole number
+	PixelSnapAlways = "always"
+)
+
+// PixelSnaps are the values of "screen.pixelSnap".
+var PixelSnaps = []string{PixelSnapOff, PixelSnapZoomed, PixelSnapAlways}
+
+// CheckPixelSnap returns an error when v is not one of PixelSnaps.
+func CheckPixelSnap(v string) error {
+	if !slices.Contains(PixelSnaps, v) {
+		return fmt.Errorf("%q is not one of %s", v, strings.Join(PixelSnaps, ", "))
+	}
+	return nil
+}
+
 // Size is a width and a height, both greater than 0.
 type Size struct{ Width, Height int }
 
@@ -77,8 +96,10 @@ type Size struct{ Width, Height int }
 type Screen struct {
 	Size         *Size
 	IntegerScale *bool
-	Zoom         *float64
-	Background   *color.NRGBA
+	// PixelSnap is one of PixelSnaps.
+	PixelSnap  *string
+	Zoom       *float64
+	Background *color.NRGBA
 }
 
 // Input is "input".
@@ -271,6 +292,10 @@ var fields = map[string]func(*parser, json.RawMessage) error{
 	"screen.width":        sizeField("screen.width"),
 	"screen.height":       sizeField("screen.height"),
 	"screen.integerScale": field(func(c *Config, v bool) error { c.Screen.IntegerScale = &v; return nil }),
+	"screen.pixelSnap": field(func(c *Config, v string) error {
+		c.Screen.PixelSnap = &v
+		return CheckPixelSnap(v)
+	}),
 	"screen.zoom": field(func(c *Config, v float64) error {
 		c.Screen.Zoom = &v
 		return positive(v)

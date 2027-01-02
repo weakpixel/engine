@@ -9,6 +9,7 @@ import (
 	"github.com/weakpixel/engine/input"
 	"github.com/weakpixel/engine/render"
 	"github.com/weakpixel/engine/runtime/asset/library"
+	"github.com/weakpixel/engine/support/gameconfig"
 )
 
 // UseStartup reports whether the game shows the startup screen while the
@@ -46,7 +47,11 @@ func (g *Game) Config(cfg game.Config, assets fs.FS) (game.Config, error) {
 		c := g.background
 		cfg.Background = color.RGBA{R: uint8(c >> 24), G: uint8(c >> 16), B: uint8(c >> 8), A: uint8(c)}
 	}
-	cfg.Camera = render.Camera{Zoom: g.zoom}
+	cfg.Camera = render.Camera{
+		Zoom:            g.zoom,
+		PixelSnap:       g.pixelSnap == gameconfig.PixelSnapAlways,
+		PixelSnapZoomed: g.pixelSnap == gameconfig.PixelSnapZoomed,
+	}
 	cfg.Post = g.post
 	if len(g.actions) > 0 {
 		actions, err := g.buildActions()
