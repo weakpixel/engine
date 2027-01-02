@@ -46,8 +46,9 @@ Draw (display rate): Renderer.Draw(screen, queue, camera, alpha)
 - **Pixel snap after blending, in `Draw`.**
   `Camera.PixelSnap` rounds the blended view once per frame so that viewport center − `Pos`·`Zoom` is an integer.
   It has to happen after blending: rounding `Pos` in the tick and blending two rounded positions gives a sub-pixel view again.
-  The camera methods (`WorldToScreen`, `ScreenToWorld`, `WorldBounds`) round the same way, so picking matches the drawn pixels; `Draw` clears `PixelSnap` on its rounded copy so per-item transforms don't round again.
+  The camera methods (`WorldToScreen`, `ScreenToWorld`, `WorldBounds`) round the same way, so picking matches the drawn pixels; `Draw` clears it on its rounded copy so per-item transforms don't round again.
   It is opt-in (the zero value keeps the exact view for non-pixel-art and rotated cameras) and ignored with a rotation.
+  `PixelSnapZoomed` rounds only at a fractional zoom ([why](../guide/engine/rendering.md#pixel-perfect-pixel-art)).
 - **Culling covers the whole tick.**
   `Draw` shows any view between the previous and the current one, so extract culls against `Camera.DrawBounds`, the union of both views.
   While the zoom changes under `PixelSnap`, rounding is no longer monotonic in alpha, so the union grows by half a pixel.

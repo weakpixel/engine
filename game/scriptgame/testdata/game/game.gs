@@ -6,6 +6,7 @@ func main() {
 	engine.Resolution(160, 90)
 	engine.Background(rgb(20, 18, 26))
 	engine.IntegerScale(true)
+	engine.PixelSnap("zoomed")
 	engine.TPS(30)
 
 	engine.Vec2Action("move", "Walk.")

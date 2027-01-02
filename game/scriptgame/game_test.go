@@ -51,6 +51,9 @@ func TestConfig(t *testing.T) {
 	if cfg.Width != 160 || cfg.Height != 90 || !cfg.IntegerScale || cfg.TPS != 30 {
 		t.Errorf("screen settings: %dx%d integer %v tps %d", cfg.Width, cfg.Height, cfg.IntegerScale, cfg.TPS)
 	}
+	if cfg.Camera.PixelSnap || !cfg.Camera.PixelSnapZoomed {
+		t.Error("engine.PixelSnap(\"zoomed\") did not reach the camera")
+	}
 	if cfg.Workers != 3 {
 		t.Errorf("Workers = %d: Config changed a field of the caller", cfg.Workers)
 	}

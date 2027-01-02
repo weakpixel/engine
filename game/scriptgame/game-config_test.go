@@ -28,6 +28,7 @@ func TestConfigIsTheSameGame(t *testing.T) {
 		`engine.IntegerScale(true)`,
 		`engine.Zoom(1.5)`,
 		`engine.Background(rgba(20, 18, 26, 128))`,
+		`engine.PixelSnap("zoomed")`,
 		`engine.TPS(30)`,
 		`engine.Startup(false)`,
 		`engine.Bindings("global/b.json")`,
@@ -38,7 +39,7 @@ func TestConfigIsTheSameGame(t *testing.T) {
 	members := []string{
 		`"title": "A"`,
 		`"window": {"width": 960, "height": 540}`,
-		`"screen": {"width": 160, "height": 90, "integerScale": true, "zoom": 1.5, "background": "#14121a80"}`,
+		`"screen": {"width": 160, "height": 90, "integerScale": true, "zoom": 1.5, "background": "#14121a80", "pixelSnap": "zoomed"}`,
 		`"tps": 30`,
 		`"startupScreen": false`,
 		`"input": {"bindings": "global/b.json", "mappings": ["a", "b"], "players": 2}`,
@@ -52,7 +53,7 @@ func TestConfigIsTheSameGame(t *testing.T) {
 		name, text, config string
 	}{
 		{"all in game.json", "", "{" + strings.Join(members, ",") + "}"},
-		{"split", strings.Join(calls[6:], "\n"), "{" + strings.Join(members[:3], ",") + "}"},
+		{"split", strings.Join(calls[7:], "\n"), "{" + strings.Join(members[:3], ",") + "}"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -76,7 +77,7 @@ func TestConfigConflicts(t *testing.T) {
 	const config = `{
   "title": "A",
   "window": {"width": 1, "height": 1},
-  "screen": {"width": 1, "height": 1, "integerScale": false, "zoom": 1, "background": "#000000"},
+  "screen": {"width": 1, "height": 1, "integerScale": false, "zoom": 1, "background": "#000000", "pixelSnap": "off"},
   "tps": 1,
   "startupScreen": true,
   "input": {"bindings": "b", "mappings": ["m"], "players": 1},
@@ -91,6 +92,7 @@ func TestConfigConflicts(t *testing.T) {
 		{`engine.IntegerScale(true)`, "screen.integerScale", "4:39"},
 		{`engine.Zoom(2)`, "screen.zoom", "4:62"},
 		{`engine.Background(rgb(1, 1, 1))`, "screen.background", "4:73"},
+		{`engine.PixelSnap("always")`, "screen.pixelSnap", "4:98"},
 		{`engine.TPS(2)`, "tps", "5:3"},
 		{`engine.Startup(false)`, "startupScreen", "6:3"},
 		{`engine.Bindings("c")`, "input.bindings", "7:13"},
@@ -125,6 +127,7 @@ func TestConfigErrors(t *testing.T) {
 		want               []string
 	}{
 		{"both files broken", "x := ", `{"titel": 1}`, []string{`game.json:1:2: unknown key "titel"`, "game.gs:"}},
+		{"pixel snap", `engine.PixelSnap("on")`, `{}`, []string{"game.gs:4:", `"on" is not one of off, zoomed, always`}},
 		{"no first room", "", `{}`, []string{`engine.StartWorld(world, room, spawn)`, `set "start" in game.json`}},
 		{"conflict and a bad call", "engine.TPS(1)\nengine.Players(\"a\")", `{"tps": 1}`, []string{`sets "tps" too`, "game.gs:5:"}},
 		{"transition in both", "engine.Transition(\"a\", \"b.kage\")", "{\"transitions\": [\n{\"name\": \"a\", \"shader\": \"a.kage\"}]}", []string{`: engine.Transition: game.json:2:1 defines the transition "a" too; keep one of them`}},

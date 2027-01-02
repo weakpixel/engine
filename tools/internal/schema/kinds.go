@@ -194,6 +194,7 @@ func gameShape() (*god.TypeSchema, error) {
 		"screen": obj("The screen the game draws on. width and height come together.", nil, map[string]*god.TypeSchema{
 			"width": integer("Width in game pixels (default 320).", 1), "height": integer("Height in game pixels (default 180).", 1),
 			"integerScale": boolean("Scale the screen by whole numbers only."),
+			"pixelSnap":    str("When the camera's view is rounded to whole pixels of the screen, so pixel art stays steady while the camera moves: " + strings.Join(gameconfig.PixelSnaps, ", ") + " (default off). zoomed is while the zoom is not a whole number."),
 			"zoom":         zoom, "background": background,
 		}),
 		"tps":           integer("Ticks per second (default 60).", 1),

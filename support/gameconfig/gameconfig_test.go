@@ -12,7 +12,7 @@ import (
 const full = `{
   "title": "Mygame",
   "window": { "width": 960, "height": 540 },
-  "screen": { "width": 320, "height": 180, "integerScale": true, "zoom": 1.5, "background": "#14121a" },
+  "screen": { "width": 320, "height": 180, "integerScale": true, "zoom": 1.5, "background": "#14121a", "pixelSnap": "zoomed" },
   "tps": 30,
   "startupScreen": false,
   "input": { "bindings": "global/input/player.bindings.json", "mappings": ["gameplay"], "players": 2 },
@@ -59,7 +59,7 @@ func TestParse(t *testing.T) {
 		Title:  ptr("Mygame"),
 		Window: &Size{960, 540},
 		Screen: Screen{
-			Size: &Size{320, 180}, IntegerScale: ptr(true), Zoom: ptr(1.5),
+			Size: &Size{320, 180}, IntegerScale: ptr(true), Zoom: ptr(1.5), PixelSnap: ptr("zoomed"),
 			Background: &color.NRGBA{R: 0x14, G: 0x12, B: 0x1a, A: 0xff},
 		},
 		TPS:           ptr(30),
@@ -116,6 +116,8 @@ func TestParseErrors(t *testing.T) {
 		{"height alone", `{"screen": {"height": 3}}`, []string{"screen.height needs screen.width too"}},
 		{"size not positive", `{"screen": {"width": 0, "height": -1}}`, []string{"screen.width: 0 is not greater", "screen.height: -1 is not greater"}},
 		{"integerScale", `{"screen": {"integerScale": 1}}`, []string{"screen.integerScale: want true or false"}},
+		{"pixelSnap", `{"screen": {"pixelSnap": "on"}}`, []string{`screen.pixelSnap: "on" is not one of off, zoomed, always`}},
+		{"pixelSnap type", `{"screen": {"pixelSnap": true}}`, []string{"screen.pixelSnap: want a string, got true"}},
 		{"zoom", `{"screen": {"zoom": 0}}`, []string{"screen.zoom: 0 is not greater than 0"}},
 		{"zoom type", `{"screen": {"zoom": "2"}}`, []string{"screen.zoom: want a number"}},
 		{"color name", `{"screen": {"background": "red"}}`, []string{`screen.background: "red" is not a color`}},
