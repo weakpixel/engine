@@ -27,8 +27,8 @@ func (s *Session) drawSelection(screen ebiten.FinalScreen) {
 	least := minPickPx * float32(deviceScale())
 	for _, id := range s.selection {
 		r, ok := s.Bounds(id)
-		if !ok {
-			continue
+		if _, zone := s.zoneArea(s.objs[id].entity); !ok || zone && len(s.selection) == 1 {
+			continue // a selected zone has its own outline
 		}
 		s.strokeRect(screen, atLeast(s.windowRect(r), least).Grow(1), selectionColor)
 	}

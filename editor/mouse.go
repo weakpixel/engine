@@ -241,6 +241,8 @@ func (s *Session) beginGizmo(g gizmo, cur, world gfx.Vec2) {
 		s.beginMove(world, gfx.Vec2{X: 1}, id, []string{id})
 	case gizmoMoveY:
 		s.beginMove(world, gfx.Vec2{Y: 1}, id, []string{id})
+	case gizmoMoveXY:
+		s.beginMove(world, bothAxes, id, []string{id})
 	case gizmoMotion:
 		ms.mode, ms.moved = dragMotion, false
 		ms.items = append(ms.items[:0], dragItem{id, s.transformOf(id).Pos})

@@ -187,9 +187,18 @@ Picking measures sprites by the visible art of their loaded frame (the bounds of
 
 **Collider size.** With one object selected that has a rectangular `Collider` and no `NineSlice` or `ParallaxPanel`, the same eight knobs stand on the collider's outline. They write `Collider.Size` and leave `Collider.Offset` alone. Right and bottom edges change only the size; left and top edges also move `Transform.Pos` so the opposite edge stays in place. `Size` is whole pixels and at least 1 per axis. A zero size is written out as a real size after a drag. A circle has one knob at the rightmost point of its outline. Dragging it changes only `Collider.Size.X`, the radius, and keeps the circle center, `Collider.Offset`, `Size.Y` and `Transform.Pos` fixed. **Snapping:** the [snap mode](#snapping-and-the-grid) rounds the grabbed collider edge or the circle's circumference position in world space first. Custom and animation-owned colliders have no resize knobs. Rotation and a negative `Scale` hide the knobs. A panel's knobs win when an object has both components. The prefab-stage root shows only knobs that leave `Pos` alone, so a rectangular collider at the default offset shows the right, bottom and bottom-right knobs. The release sends an `Edit` for `Collider`, and also `Transform` or `Parent` when a rectangular collider's `Pos` moved, as overrides for a prefab instance.
 
-**Camera zones.** A [`CameraZone`](camera.md#camera-zones) is outlined in light blue. One selected zone without a panel or a `Collider` has the same eight knobs, which write `CameraZone.Size`, and in a room a fainter frame shows one game screen at its zoom in the middle of the zone.
+**Camera zones.** A [`CameraZone`](camera.md#camera-zones) is outlined in violet, with its id on a label above it and its icon in its middle. The outline (within 5 pixels), the label and the icon select the zone and drag it; the area inside does not, so the objects there stay easy to pick. One selected zone has the same eight knobs, which write `CameraZone.Size`, and the move arrows at its icon. It has no rotate knob and no scale box, because a zone ignores `Rot` and `Scale`. A zone that also has art, a panel or a `Collider` keeps the gizmos of that object.
 
-**Static camera.** In a room with a [static camera](camera.md#static-camera) a light blue frame shows what the camera shows, with a cross in its middle. After `SetRoomCameraDrag(true)` a drag of the cross moves the camera, on the snap grid and as far as its view stays inside the room, and emits `RoomCamera`.
+**What a camera shows.** In a room a white frame shows one game screen at the camera's zoom, with a label: the room's camera, or the camera of the one selected zone in the middle of it. A selected zone, or the room's camera while nothing is selected, also shows where the target can be on that screen:
+
+| On the screen | Means |
+| --- | --- |
+| A green dashed rectangle, **Dead zone** | The camera stands still while the target moves inside it. On an axis the camera does not follow it is as large as the screen |
+| An orange dotted circle, **Look-ahead** | How far the target gets from the middle while the camera looks ahead of it. It is a line for a camera that follows one axis |
+
+The settings are those of the game: a zone's own, else the room's, else the engine's defaults. A zone with a mistake shows no camera, because the game ignores it.
+
+**Static camera.** In a room with a [static camera](camera.md#static-camera) the white frame stands where the camera does, with a cross in its middle. After `SetRoomCameraDrag(true)` a drag of the cross moves the camera, on the snap grid and as far as its view stays inside the room, and emits `RoomCamera`.
 
 **Gizmo size.** The sizes above are device-independent pixels, so the gizmos look the same on a high-density display. `SetGizmoScale(s)` draws and picks them `s` times as large, 1 (the default) to 3; hosts offer 1x, 2x and 3x (settings `gizmoScale`). In a world's overview, it also scales the selected room's border, resize handles and their hit area, and the labels of the rooms.
 

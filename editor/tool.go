@@ -412,6 +412,9 @@ func (s *Session) unionBounds(ids []string) (all gfx.Rect, found bool) {
 		if !ok {
 			continue
 		}
+		if area, zone := s.zoneArea(s.objs[id].entity); zone {
+			r = area
+		}
 		if !found {
 			all, found = r, true
 			continue

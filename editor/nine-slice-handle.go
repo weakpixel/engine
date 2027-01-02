@@ -255,7 +255,14 @@ func (s *Session) resizeTarget() (target resizeTarget, t *gfx.Transform, ok bool
 	}
 	id := s.selection[0]
 	o, t := s.objs[id], s.transformOf(id)
-	if o == nil || t == nil || t.Rot != 0 || !s.e.World().IsAlive(o.entity) {
+	if o == nil || t == nil || !s.e.World().IsAlive(o.entity) {
+		return resizeTarget{}, nil, false
+	}
+	if _, zone := s.zoneArea(o.entity); zone { // ignores rotation and scale
+		target, ok = zoneTarget(s.e.World(), o.entity, t)
+		return target, t, ok
+	}
+	if t.Rot != 0 {
 		return resizeTarget{}, nil, false
 	}
 	scale := scaleOrOne(t.Scale)

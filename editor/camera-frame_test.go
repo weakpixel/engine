@@ -153,11 +153,11 @@ func TestCameraZoneFrameFits(t *testing.T) {
 	area := gfx.Rect{Max: gfx.Vec2{X: 24, Y: 16}}
 	width := func(z camera.Zone) float32 {
 		z.Size = area.Max
-		frame, ok := f.s.zoneFrame(z, area)
+		v, ok := f.s.zoneView(z, area)
 		if !ok {
 			t.Fatalf("no frame for %+v", z)
 		}
-		return frame.Size().X
+		return v.frame.W()
 	}
 	fit, twice := width(camera.Zone{ZoomMode: camera.ZoomFit}), width(camera.Zone{Zoom: 2})
 	if fit == twice || fit < area.Max.X {
@@ -181,9 +181,9 @@ func TestCameraZoneResize(t *testing.T) {
 		t.Errorf("edit %+v", ev)
 	}
 	area := z.Rect(gfx.Vec2{X: -56, Y: 40})
-	frame, ok := f.s.zoneFrame(*z, area)
-	if want := (gfx.Rect{Min: gfx.Vec2{X: -44, Y: 48}, Max: gfx.Vec2{X: -36, Y: 52}}); !ok || frame != want {
-		t.Errorf("frame %v, want %v", frame, want)
+	v, ok := f.s.zoneView(*z, area)
+	if want := (gfx.Rect{Min: gfx.Vec2{X: -44, Y: 48}, Max: gfx.Vec2{X: -36, Y: 52}}); !ok || v.frame != want || v.zoom != 2 {
+		t.Errorf("view %+v, want %v at zoom 2", v, want)
 	}
 	if ic := markerIconFor(f.e.World(), f.entity("zone")); ic.component != CameraZoneKey {
 		t.Errorf("icon of %q", ic.component)

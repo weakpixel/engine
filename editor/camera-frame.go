@@ -5,7 +5,6 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 
-	"github.com/weakpixel/ecs"
 	"github.com/weakpixel/engine/formats/worldfile"
 	"github.com/weakpixel/engine/game"
 	"github.com/weakpixel/engine/gfx"
@@ -13,12 +12,13 @@ import (
 )
 
 // This file shows the game's camera in the room view: the area one game
-// screen shows, the static camera with the cross that moves it, and the
-// camera zones.
+// screen shows and the static camera with the cross that moves it. Camera
+// zones are in camera-zone.go, and what both show of a camera's settings in
+// camera-view.go.
 
-// cameraFrameColor is the frame of the area one game screen shows in the
-// open room, and of the camera zones.
-var cameraFrameColor = color.RGBA{R: 90, G: 200, B: 255, A: 255}
+// cameraFrameColor is the frame of the area one game screen shows, of the
+// open room's camera and of a selected camera zone.
+var cameraFrameColor = color.RGBA{R: 245, G: 245, B: 245, A: 255}
 
 // cameraCross is the half length, in gizmo pixels, of the cross at the
 // center of a static camera's frame, and the reach that grabs it.
@@ -113,13 +113,16 @@ func (s *Session) staticCamera() (gfx.Vec2, bool) {
 
 // drawCameraFrame outlines what one game screen shows in the open room, at
 // the zoom its camera settings ask for, and marks the center of a static
-// camera with a cross. It draws nothing while the screen size is unknown.
+// camera with a cross. With nothing selected it shows the camera's dead zone
+// and look-ahead too. It draws nothing while the screen size is unknown, and
+// while a camera zone is selected, whose own camera shows then.
 func (s *Session) drawCameraFrame(screen ebiten.FinalScreen) {
 	frame, ok := s.roomCameraFrame()
-	if !ok {
+	if !ok || s.zoneSelected() {
 		return
 	}
-	s.strokeRect(screen, s.windowRect(frame), cameraFrameColor)
+	room, _ := s.worldBounds()
+	s.drawCameraView(screen, "Room camera", cameraView{frame: frame, set: s.roomCameraSettings(room), zoom: s.gameScreen().X / frame.W()}, len(s.selection) == 0)
 	if at, static := s.staticCamera(); static {
 		c, arm := s.windowPoint(at), cameraCross*s.gizmoPx()
 		s.fillRect(screen, c.X-arm, c.Y, 2*arm, 1, cameraFrameColor)
@@ -131,7 +134,7 @@ func (s *Session) drawCameraFrame(screen ebiten.FinalScreen) {
 // logical position cur (world position world) is on its cross, and reports
 // whether it did.
 func (s *Session) pressCamera(cur, world gfx.Vec2) bool {
-	if !s.roomCameraDrag {
+	if !s.roomCameraDrag || s.zoneSelected() {
 		return false
 	}
 	at, ok := s.staticCamera()
@@ -177,64 +180,4 @@ func (s *Session) emitRoomCamera(at gfx.Vec2) {
 	at = at.Sub(room.Min)
 	s.world.camera.Anchor = &worldfile.Vec{X: float64(at.X), Y: float64(at.Y)}
 	s.emit(RoomCamera{Room: s.world.room, At: at})
-}
-
-// zoneTarget returns the area of the camera zone en for the resize knobs.
-func zoneTarget(w *ecs.World, en ecs.Entity, t *gfx.Transform) (resizeTarget, bool) {
-	z := ecs.GetCompOrNil[camera.Zone](w, en)
-	if z == nil {
-		return resizeTarget{}, false
-	}
-	return resizeTarget{
-		key:          CameraZoneKey,
-		size:         &z.Size,
-		box:          nineSliceBox{pos: t.Pos, size: z.Size, scale: gfx.Vec2{X: 1, Y: 1}},
-		transformPos: func(pos gfx.Vec2) gfx.Vec2 { return pos },
-	}, true
-}
-
-// drawCameraZones outlines the camera zones the view shows, and for the one
-// selected zone what one game screen shows at its zoom.
-func (s *Session) drawCameraZones(screen ebiten.FinalScreen) {
-	w := s.e.World()
-	for _, id := range s.order {
-		o := s.objs[id]
-		if !w.IsAlive(o.entity) || !s.shown(o) {
-			continue
-		}
-		z, t := ecs.GetCompOrNil[camera.Zone](w, o.entity), ecs.GetCompOrNil[gfx.Transform](w, o.entity)
-		if z == nil || t == nil {
-			continue
-		}
-		area := z.Rect(t.Pos)
-		s.strokeRect(screen, s.windowRect(area), cameraFrameColor)
-		if len(s.selection) == 1 && s.selection[0] == id {
-			if frame, ok := s.zoneFrame(*z, area); ok {
-				s.strokeRect(screen, s.windowRect(frame), zoneFrameColor)
-			}
-		}
-	}
-}
-
-// zoneFrameColor is the frame of what one game screen shows in the selected
-// zone, fainter than the zone itself.
-var zoneFrameColor = color.RGBA{R: 90, G: 200, B: 255, A: 120}
-
-// zoneFrame returns the world rectangle one game screen shows in the middle
-// of the zone z with its area; false outside of a room.
-func (s *Session) zoneFrame(z camera.Zone, area gfx.Rect) (gfx.Rect, bool) {
-	view := s.gameScreen()
-	if s.world == nil || s.world.room == "" || area.Empty() || view.X <= 0 || view.Y <= 0 {
-		return gfx.Rect{}, false
-	}
-	bounds, ok := s.worldBounds()
-	if !ok {
-		return gfx.Rect{}, false
-	}
-	set := z.Over(s.roomCameraSettings(bounds), area)
-	set.Mode = camera.FollowStatic // in the middle, whatever the mode
-	if !z.Free {
-		bounds = area
-	}
-	return cameraFrame(bounds, view, set, s.manualZoom()), true
 }
